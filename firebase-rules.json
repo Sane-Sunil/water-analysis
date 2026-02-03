@@ -1,0 +1,36 @@
+{
+  "rules": {
+    "superadmin": {
+      ".read": "auth != null",
+      ".write": "auth != null && root.child('superadmin').child('email').val() === auth.token.email"
+    },
+    "users": {
+      ".read": "auth != null && (root.child('superadmin').child('email').val() === auth.token.email || root.child('admins').child(auth.uid).exists())",
+      ".write": "auth != null && (root.child('superadmin').child('email').val() === auth.token.email || root.child('admins').child(auth.uid).exists())",
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || root.child('superadmin').child('email').val() === auth.token.email || root.child('admins').child(auth.uid).exists())",
+        ".write": "auth != null && (auth.uid === $uid || root.child('superadmin').child('email').val() === auth.token.email)"
+      }
+    },
+    "admins": {
+      ".read": "auth != null && root.child('superadmin').child('email').val() === auth.token.email",
+      ".write": "auth != null && root.child('superadmin').child('email').val() === auth.token.email",
+      "$adminId": {
+        ".read": "auth != null && (auth.uid === $adminId || root.child('superadmin').child('email').val() === auth.token.email)",
+        ".write": "auth != null && (auth.uid === $adminId || root.child('superadmin').child('email').val() === auth.token.email)"
+      }
+    },
+    "devices": {
+      ".read": "auth != null",
+      ".write": "auth != null && (root.child('superadmin').child('email').val() === auth.token.email || root.child('admins').child(auth.uid).exists())",
+      "$deviceId": {
+        ".read": "auth != null && (root.child('users').child(auth.uid).child('devices').child($deviceId).exists() || root.child('admins').child(auth.uid).child('users').hasChild(root.child('devices').child($deviceId).child('userId').val()) || root.child('superadmin').child('email').val() === auth.token.email)",
+        ".write": "auth != null && (root.child('superadmin').child('email').val() === auth.token.email || root.child('admins').child(auth.uid).exists())"
+      }
+    },
+    "sensor_data": {
+      ".read": false,
+      ".write": false
+    }
+  }
+}

@@ -1,0 +1,959 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Water Analysis Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-auth-compat.js"></script>
+    <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+    <!-- Authentication Container -->
+    <div id="auth-container" class="auth-container">
+        <div class="auth-card">
+            <div class="auth-header">
+                <i class="fas fa-tint water-icon"></i>
+                <h2>Water Analysis</h2>
+                <p>Smart Water Quality Monitoring</p>
+            </div>
+
+            <!-- Login Form -->
+            <div id="login-form" class="auth-form">
+                <div class="form-group">
+                    <label>Email</label>
+                    <input type="email" id="login-email" class="form-control" placeholder="Enter your email">
+                </div>
+                <div class="form-group">
+                    <label>Password</label>
+                    <input type="password" id="login-password" class="form-control" placeholder="Enter your password">
+                </div>
+                <button onclick="login()" class="btn btn-primary auth-btn">
+                    <i class="fas fa-sign-in-alt"></i> Sign In
+                </button>
+            </div>
+
+            <!-- Register Form -->
+            <div id="register-form" class="auth-form" style="display: none;">
+                <div class="form-group">
+                    <label>Name</label>
+                    <input type="text" id="register-name" class="form-control" placeholder="Enter your name">
+                </div>
+                <div class="form-group">
+                    <label>Email</label>
+                    <input type="email" id="register-email" class="form-control" placeholder="Enter your email">
+                </div>
+                <div class="form-group">
+                    <label>Password</label>
+                    <input type="password" id="register-password" class="form-control"
+                        placeholder="Enter your password">
+                </div>
+                <button onclick="register()" class="btn btn-primary auth-btn">
+                    <i class="fas fa-user-plus"></i> Register
+                </button>
+            </div>
+
+            <div class="auth-toggle">
+                <span onclick="showLoginForm()">Sign In</span>
+                <span onclick="showRegisterForm()">Register</span>
+            </div>
+
+            <div id="auth-error" class="auth-error"></div>
+        </div>
+    </div>
+
+    <!-- Main Dashboard -->
+    <div id="dashboard" class="dashboard" style="display: none;">
+        <!-- Sidebar Navigation -->
+        <nav class="sidebar">
+            <div class="sidebar-header">
+                <i class="fas fa-tint water-icon"></i>
+                <h3>Water Analysis</h3>
+            </div>
+
+            <ul class="sidebar-nav">
+                <li>
+                    <a href="#" onclick="showView('dashboard')" class="nav-link active">
+                        <i class="fas fa-tachometer-alt"></i> Dashboard
+                    </a>
+                </li>
+                <li>
+                    <a href="#" onclick="showView('devices')" class="nav-link">
+                        <i class="fas fa-microchip"></i> Devices
+                    </a>
+                </li>
+                <li>
+                    <a href="#" onclick="showView('analytics')" class="nav-link">
+                        <i class="fas fa-chart-line"></i> Analytics
+                    </a>
+                </li>
+                <li>
+                    <a href="#" onclick="showView('alerts')" class="nav-link">
+                        <i class="fas fa-exclamation-triangle"></i> Alerts
+                    </a>
+                </li>
+                <li id="superadmin-nav" style="display: none;">
+                    <a href="#" onclick="showView('superadmin')" class="nav-link">
+                        <i class="fas fa-user-shield"></i> SuperAdmin
+                    </a>
+                </li>
+                <li id="admin-users-nav" style="display: none;">
+                    <a href="#" onclick="showView('admin-users')" class="nav-link">
+                        <i class="fas fa-users-cog"></i> Manage Users
+                    </a>
+                </li>
+                <li>
+                    <a href="#" onclick="showView('settings')" class="nav-link">
+                        <i class="fas fa-cog"></i> Settings
+                    </a>
+                </li>
+            </ul>
+
+            <div class="sidebar-footer">
+                <div class="user-info">
+                    <img id="user-avatar" src="https://via.placeholder.com/40" alt="User">
+                    <div>
+                        <div id="user-name">User Name</div>
+                        <div id="user-role">User</div>
+                    </div>
+                </div>
+                <button onclick="logout()" class="btn btn-sm btn-outline-light">
+                    <i class="fas fa-sign-out-alt"></i> Logout
+                </button>
+            </div>
+        </nav>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <!-- Top Bar -->
+            <header class="top-bar">
+                <div class="header-title">
+                    <h1 id="page-title">Dashboard</h1>
+                    <p id="page-subtitle">Real-time water quality monitoring</p>
+                </div>
+                <div class="header-actions">
+                    <button class="btn btn-outline-primary" onclick="refreshData()">
+                        <i class="fas fa-sync-alt"></i> Refresh
+                    </button>
+                    <div class="notification-dropdown">
+                        <button class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown">
+                            <i class="fas fa-bell"></i>
+                            <span class="notification-badge">3</span>
+                        </button>
+                        <ul class="dropdown-menu">
+                            <li><a class="dropdown-item" href="#">High pH detected</a></li>
+                            <li><a class="dropdown-item" href="#">Device offline</a></li>
+                            <li><a class="dropdown-item" href="#">Low water quality</a></li>
+                        </ul>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Dashboard View -->
+            <div id="dashboard-view" class="view-content">
+                <!-- Stats Cards -->
+                <div class="row mb-4">
+                    <div class="col-md-3">
+                        <div class="stat-card">
+                            <div class="stat-icon bg-primary">
+                                <i class="fas fa-microchip"></i>
+                            </div>
+                            <div class="stat-info">
+                                <h3 id="total-devices">0</h3>
+                                <p>Total Devices</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="stat-card">
+                            <div class="stat-icon bg-success">
+                                <i class="fas fa-check-circle"></i>
+                            </div>
+                            <div class="stat-info">
+                                <h3 id="healthy-devices">0</h3>
+                                <p>Healthy</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="stat-card">
+                            <div class="stat-icon bg-warning">
+                                <i class="fas fa-exclamation-triangle"></i>
+                            </div>
+                            <div class="stat-info">
+                                <h3 id="warning-devices">0</h3>
+                                <p>Warnings</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="stat-card">
+                            <div class="stat-icon bg-danger">
+                                <i class="fas fa-times-circle"></i>
+                            </div>
+                            <div class="stat-info">
+                                <h3 id="critical-devices">0</h3>
+                                <p>Critical</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Devices Grid -->
+                <div class="row mb-4">
+                    <div class="col-12">
+                        <h3>Device Status</h3>
+                    </div>
+                    <div id="devices-grid" class="col-12">
+                        <!-- Device cards will be inserted here -->
+                    </div>
+                </div>
+
+                <!-- Charts Row -->
+                <div class="row">
+                    <div class="col-md-8">
+                        <div class="chart-card">
+                            <h5>Water Quality Trends</h5>
+                            <canvas id="trends-chart"></canvas>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="chart-card">
+                            <h5>Status Distribution</h5>
+                            <canvas id="status-chart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Devices View -->
+            <div id="devices-view" class="view-content" style="display: none;">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <h2>Device Management</h2>
+                    <button class="btn btn-primary" onclick="showAddDeviceModal()">
+                        <i class="fas fa-plus"></i> Add Device
+                    </button>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Device ID</th>
+                                <th>Name</th>
+                                <th>Status</th>
+                                <th>Last Update</th>
+                                <th>pH</th>
+                                <th>TDS</th>
+                                <th>Turbidity</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="devices-table">
+                            <!-- Device rows will be inserted here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Analytics View -->
+            <div id="analytics-view" class="view-content" style="display: none;">
+                <h2 class="mb-4">Analytics</h2>
+
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="chart-card">
+                            <h5>pH Levels</h5>
+                            <canvas id="ph-chart"></canvas>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="chart-card">
+                            <h5>TDS Levels</h5>
+                            <canvas id="tds-chart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row mt-4">
+                    <div class="col-md-12">
+                        <div class="chart-card">
+                            <h5>Turbidity Levels</h5>
+                            <canvas id="turbidity-chart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Alerts View -->
+            <div id="alerts-view" class="view-content" style="display: none;">
+                <h2 class="mb-4">Alerts</h2>
+                <div id="alerts-list">
+                    <!-- Alerts will be inserted here -->
+                </div>
+            </div>
+
+            <!-- SuperAdmin View -->
+            <div id="superadmin-view" class="view-content" style="display: none;">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <h2>SuperAdmin Panel</h2>
+                    <button class="btn btn-success" onclick="showCreateAdminModal()">
+                        <i class="fas fa-user-plus"></i> Create Admin
+                    </button>
+                </div>
+
+                <!-- Admin Stats -->
+                <div class="row mb-4">
+                    <div class="col-md-3">
+                        <div class="stat-card">
+                            <div class="stat-icon bg-primary">
+                                <i class="fas fa-users"></i>
+                            </div>
+                            <div class="stat-info">
+                                <h3 id="total-admins">0</h3>
+                                <p>Total Admins</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="stat-card">
+                            <div class="stat-icon bg-success">
+                                <i class="fas fa-check-circle"></i>
+                            </div>
+                            <div class="stat-info">
+                                <h3 id="active-admins">0</h3>
+                                <p>Active Admins</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="stat-card">
+                            <div class="stat-icon bg-warning">
+                                <i class="fas fa-user"></i>
+                            </div>
+                            <div class="stat-info">
+                                <h3 id="total-users">0</h3>
+                                <p>Total Users</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="stat-card">
+                            <div class="stat-icon bg-info">
+                                <i class="fas fa-microchip"></i>
+                            </div>
+                            <div class="stat-info">
+                                <h3 id="total-devices">0</h3>
+                                <p>Total Devices</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Admin Management Table -->
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">Admin Management</h5>
+                        <div class="d-flex gap-2">
+                            <div class="input-group" style="width: 250px;">
+                                <input type="text" id="admin-search" class="form-control"
+                                    placeholder="Search admins...">
+                                <button class="btn btn-outline-secondary" type="button">
+                                    <i class="fas fa-search"></i>
+                                </button>
+                            </div>
+                            <select id="admin-filter" class="form-select" style="width: 150px;">
+                                <option value="all">All Status</option>
+                                <option value="enabled">Enabled</option>
+                                <option value="disabled">Disabled</option>
+                            </select>
+                            <div class="btn-group">
+                                <button class="btn btn-outline-primary btn-sm" onclick="refreshAdmins()">
+                                    <i class="fas fa-sync-alt"></i>
+                                </button>
+                                <button class="btn btn-outline-success btn-sm" onclick="showCreateAdminModal()">
+                                    <i class="fas fa-plus"></i> New Admin
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>
+                                            <input type="checkbox" id="select-all-admins" class="form-check-input">
+                                        </th>
+                                        <th>Admin ID</th>
+                                        <th>Name</th>
+                                        <th>Email</th>
+                                        <th>Status</th>
+                                        <th>Users Count</th>
+                                        <th>Device Count</th>
+                                        <th>Last Active</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="admins-table">
+                                    <!-- Admin rows will be inserted here -->
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Bulk Actions Bar -->
+                        <div id="bulk-admin-actions" class="d-none mt-3 p-3 bg-light rounded">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span id="selected-admins-count">0 admins selected</span>
+                                <div class="btn-group">
+                                    <button class="btn btn-sm btn-outline-success" onclick="bulkEnableAdmins()">
+                                        <i class="fas fa-check"></i> Enable
+                                    </button>
+                                    <button class="btn btn-sm btn-outline-warning" onclick="bulkDisableAdmins()">
+                                        <i class="fas fa-ban"></i> Disable
+                                    </button>
+                                    <button class="btn btn-sm btn-outline-danger" onclick="bulkDeleteAdmins()">
+                                        <i class="fas fa-trash"></i> Delete
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- User Management -->
+                <div class="card mt-4">
+                    <div class="card-header">
+                        <h5 class="mb-0">User Management</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>User ID</th>
+                                        <th>Name</th>
+                                        <th>Email</th>
+                                        <th>Assigned Admin</th>
+                                        <th>Devices Count</th>
+                                        <th>Created</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="users-table">
+                                    <!-- User rows will be inserted here -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Admin Users View -->
+            <div id="admin-users-view" class="view-content" style="display: none;">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <h2>User Management</h2>
+                    <button class="btn btn-primary" onclick="showCreateUserModal()">
+                        <i class="fas fa-user-plus"></i> Add User
+                    </button>
+                </div>
+
+                <div class="card">
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Name</th>
+                                        <th>Email</th>
+                                        <th>Status</th>
+                                        <th>Devices</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="admin-users-list">
+                                    <!-- Rows here -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Settings View -->
+            <div id="settings-view" class="view-content" style="display: none;">
+                <h2 class="mb-4">Settings</h2>
+
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="settings-card">
+                            <h5>Notification Preferences</h5>
+                            <div class="form-check form-switch mb-2">
+                                <input class="form-check-input" type="checkbox" id="email-notifications" checked>
+                                <label class="form-check-label" for="email-notifications">Email Notifications</label>
+                            </div>
+                            <div class="form-check form-switch mb-2">
+                                <input class="form-check-input" type="checkbox" id="sms-notifications">
+                                <label class="form-check-label" for="sms-notifications">SMS Notifications</label>
+                            </div>
+                            <div class="form-check form-switch mb-2">
+                                <input class="form-check-input" type="checkbox" id="alert-thresholds" checked>
+                                <label class="form-check-label" for="alert-thresholds">Alert Thresholds</label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <div class="settings-card">
+                            <h5>Threshold Settings</h5>
+                            <div class="mb-3">
+                                <label class="form-label">pH Min</label>
+                                <input type="number" class="form-control" value="6.5" step="0.1">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">pH Max</label>
+                                <input type="number" class="form-control" value="8.5" step="0.1">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">TDS Max (ppm)</label>
+                                <input type="number" class="form-control" value="1000" step="10">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Turbidity Max (NTU)</label>
+                                <input type="number" class="form-control" value="5.0" step="0.1">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Device Detail Modal -->
+    <div class="modal fade" id="deviceModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Device Details</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body" id="deviceModalBody">
+                    <!-- Device details will be inserted here -->
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="button" class="btn btn-primary" onclick="saveDeviceChanges()">Save Changes</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Create Admin Modal -->
+    <div class="modal fade" id="createAdminModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Create New Admin</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="createAdminForm">
+                        <div class="mb-3">
+                            <label class="form-label">Name</label>
+                            <input type="text" id="admin-create-name" class="form-control" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Email</label>
+                            <input type="email" id="admin-create-email" class="form-control" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Password</label>
+                            <input type="password" id="admin-create-password" class="form-control" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Role</label>
+                            <select id="admin-create-role" class="form-control">
+                                <option value="admin">Admin</option>
+                            </select>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-success" onclick="createNewAdmin()">Create Admin</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Create User Modal (For Admins) -->
+    <div class="modal fade" id="createUserModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Create New User</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="createUserForm">
+                        <div class="mb-3">
+                            <label class="form-label">Name</label>
+                            <input type="text" id="user-create-name" class="form-control" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Email</label>
+                            <input type="email" id="user-create-email" class="form-control" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Password</label>
+                            <input type="password" id="user-create-password" class="form-control" required>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-primary" onclick="performCreateUser()">Create User</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- User Devices Management Modal -->
+    <div class="modal fade" id="userDevicesModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Manage Devices for <span id="user-devices-username">User</span></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <!-- Assign New Device -->
+                    <div class="card mb-4">
+                        <div class="card-header bg-light">
+                            <h6 class="mb-0">Assign New Device</h6>
+                        </div>
+                        <div class="card-body">
+                            <form id="assignDeviceForm" class="row g-3 align-items-end">
+                                <div class="col-md-9">
+                                    <label class="form-label">Device ID</label>
+                                    <input type="text" id="assign-device-id" class="form-control"
+                                        placeholder="e.g. ESP_123456" required>
+                                    <div class="form-text">Enter the exact Device ID (e.g., from the device label).
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <button type="button" class="btn btn-success w-100"
+                                        onclick="performAssignDeviceToUser()">
+                                        <i class="fas fa-link"></i> Assign
+                                    </button>
+                                </div>
+                            </form>
+                            <div class="mt-2 text-end">
+                                <small class="text-muted">Node not in system?</small>
+                                <button class="btn btn-sm btn-outline-primary ms-2"
+                                    onclick="showAddDeviceForCurrentUser()">
+                                    <i class="fas fa-plus-circle"></i> Create New Node
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Assigned Devices List -->
+                    <h6>Assigned Devices</h6>
+                    <div class="table-responsive">
+                        <table class="table table-bordered">
+                            <thead>
+                                <tr>
+                                    <th>Device ID</th>
+                                    <th>Nickname</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="user-devices-list">
+                                <!-- Devices here -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                </div>
+
+
+            </div>
+        </div>
+    </div>
+    </div>
+
+    <!-- Add Device Modal -->
+    <div class="modal fade" id="addDeviceModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Add New Device</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="addDeviceForm">
+                        <div class="mb-3">
+                            <label class="form-label">Device ID (e.g. ESP_1234)</label>
+                            <div class="input-group">
+                                <input type="text" id="device-id-input" class="form-control" required
+                                    placeholder="ESP_XXXXXX">
+                                <button class="btn btn-outline-secondary" type="button" onclick="scanDeviceID()"
+                                    title="Connect via USB">
+                                    <i class="fas fa-usb"></i> Scan
+                                </button>
+                            </div>
+                            <div class="form-text">Must start with 'ESP_'. click 'Scan' to fetch from USB.</div>
+
+                            <!-- Web Flasher Section (Simplified) -->
+                            <div class="mt-3 p-2 border rounded bg-light text-center">
+                                <label class="form-label small fw-bold text-muted d-block">Device Discovery Tool</label>
+                                <button class="btn btn-primary w-100" type="button" onclick="flashAndScan()">
+                                    <i class="fas fa-bolt"></i> One-Click Flash & Scan
+                                </button>
+                                <div id="flash-progress-container" class="mt-2 text-start" style="display:none;">
+                                    <div class="progress" style="height: 10px;">
+                                        <div id="flash-progress-bar"
+                                            class="progress-bar progress-bar-striped progress-bar-animated"
+                                            role="progressbar" style="width: 0%"></div>
+                                    </div>
+                                    <small id="flash-status" class="text-muted"
+                                        style="font-size: 0.7rem;">Initializing...</small>
+                                </div>
+                                <div class="mt-1">
+                                    <small class="text-muted" style="font-size: 0.7rem;">
+                                        <i class="fas fa-info-circle"></i> Uses esp32_id_helper.ino.bin
+                                    </small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Serial Output (Debug)</label>
+                            <textarea id="serial-output-log" class="form-control" rows="3" readonly
+                                style="font-family: monospace; font-size: 0.8rem;"></textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Nickname</label>
+                            <input type="text" id="device-nickname-input" class="form-control">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Update Interval (minutes)</label>
+                            <input type="number" id="device-interval-input" class="form-control" value="2" min="1">
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-primary" onclick="performAddDevice()">Add Device</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- Admin Detail Modal -->
+    <div class="modal fade" id="adminDetailModal" tabindex="-1">
+        <div class="modal-dialog modal-xl">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">
+                        <i class="fas fa-user-shield text-primary"></i>
+                        Admin Details
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row">
+                        <!-- Admin Info Section -->
+                        <div class="col-md-4">
+                            <div class="card">
+                                <div class="card-body text-center">
+                                    <div class="mb-3">
+                                        <i class="fas fa-user-circle fa-5x text-primary"></i>
+                                    </div>
+                                    <h5 id="admin-detail-name">Admin Name</h5>
+                                    <p class="text-muted" id="admin-detail-id">Admin ID</p>
+                                    <span id="admin-detail-status" class="badge bg-success">Active</span>
+
+                                    <div class="mt-3">
+                                        <button class="btn btn-sm btn-primary me-2" onclick="editAdminInfo()">
+                                            <i class="fas fa-edit"></i> Edit
+                                        </button>
+                                        <button class="btn btn-sm btn-warning me-2" onclick="toggleAdminStatus()">
+                                            <i class="fas fa-ban"></i> Disable
+                                        </button>
+                                        <button class="btn btn-sm btn-danger" onclick="deleteAdmin()">
+                                            <i class="fas fa-trash"></i> Delete
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Stats Card -->
+                            <div class="card mt-3">
+                                <div class="card-body">
+                                    <h6 class="card-title">Statistics</h6>
+                                    <div class="row text-center">
+                                        <div class="col-6">
+                                            <div class="border-end">
+                                                <h4 id="admin-users-count" class="text-primary">0</h4>
+                                                <small class="text-muted">Users</small>
+                                            </div>
+                                        </div>
+                                        <div class="col-6">
+                                            <h4 id="admin-devices-count" class="text-success">0</h4>
+                                            <small class="text-muted">Devices</small>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- User Management Section -->
+                        <div class="col-md-8">
+                            <ul class="nav nav-tabs" id="adminTabs" role="tablist">
+                                <li class="nav-item" role="presentation">
+                                    <button class="nav-link active" id="users-tab" data-bs-toggle="tab"
+                                        data-bs-target="#users-content" type="button" role="tab">
+                                        <i class="fas fa-users"></i> Users
+                                    </button>
+                                </li>
+                                <li class="nav-item" role="presentation">
+                                    <button class="nav-link" id="devices-tab" data-bs-toggle="tab"
+                                        data-bs-target="#devices-content" type="button" role="tab">
+                                        <i class="fas fa-microchip"></i> Devices
+                                    </button>
+                                </li>
+                                <li class="nav-item" role="presentation">
+                                    <button class="nav-link" id="activity-tab" data-bs-toggle="tab"
+                                        data-bs-target="#activity-content" type="button" role="tab">
+                                        <i class="fas fa-history"></i> Activity
+                                    </button>
+                                </li>
+                            </ul>
+
+                            <div class="tab-content mt-3" id="adminTabsContent">
+                                <!-- Users Tab -->
+                                <div class="tab-pane fade show active" id="users-content" role="tabpanel">
+                                    <div class="d-flex justify-content-between align-items-center mb-3">
+                                        <h6 class="mb-0">Assigned Users</h6>
+                                        <button class="btn btn-sm btn-primary" onclick="showAssignUserModal()">
+                                            <i class="fas fa-user-plus"></i> Assign User
+                                        </button>
+                                    </div>
+                                    <div class="table-responsive">
+                                        <table class="table table-sm">
+                                            <thead>
+                                                <tr>
+                                                    <th>User ID</th>
+                                                    <th>Name</th>
+                                                    <th>Devices</th>
+                                                    <th>Status</th>
+                                                    <th>Actions</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="admin-users-table">
+                                                <!-- Users will be inserted here -->
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+
+                                <!-- Devices Tab -->
+                                <div class="tab-pane fade" id="devices-content" role="tabpanel">
+                                    <h6 class="mb-3">All Devices Under This Admin</h6>
+                                    <div class="table-responsive">
+                                        <table class="table table-sm">
+                                            <thead>
+                                                <tr>
+                                                    <th>Device ID</th>
+                                                    <th>Name</th>
+                                                    <th>Status</th>
+                                                    <th>Last Update</th>
+                                                    <th>User</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="admin-devices-table">
+                                                <!-- Devices will be inserted here -->
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+
+                                <!-- Activity Tab -->
+                                <div class="tab-pane fade" id="activity-content" role="tabpanel">
+                                    <h6 class="mb-3">Recent Activity</h6>
+                                    <div id="admin-activity-log">
+                                        <!-- Activity will be inserted here -->
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="button" class="btn btn-primary" onclick="saveAdminChanges()">Save Changes</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Assign User Modal -->
+    <div class="modal fade" id="assignUserModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Assign User to Admin</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Select User</label>
+                        <select id="unassigned-users-select" class="form-select">
+                            <option value="">Loading available users...</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Assign Devices (Optional)</label>
+                        <div id="available-devices-checkboxes">
+                            <!-- Device checkboxes will be inserted here -->
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-success" onclick="assignUserToAdmin()">Assign User</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- Load Firebase modules first -->
+    <script src="modules/firebase-core.js"></script>
+    <script src="modules/auth.js"></script>
+    <script src="modules/permission.js"></script>
+    <script src="modules/device-management.js"></script>
+    <script src="modules/data-visualization.js"></script>
+    <script src="modules/superadmin.js"></script>
+    <script src="modules/admin.js"></script>
+    <script src="https://unpkg.com/esptool-js@0.5.2/bundle.js"></script>
+    <script src="modules/device-flasher.js"></script>
+    <script src="modules/esp-control.js"></script>
+
+
+
+    <!-- Load main app -->
+    <script src="app.js"></script>
+</body>
+
+</html>

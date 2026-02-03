@@ -1,0 +1,13 @@
+{
+    "name": "water-analysis",
+    "version": "1.0.0",
+    "description": "ESP32 Water Analysis & Management System",
+    "main": "app.js",
+    "scripts": {
+        "start": "npx -y http-server .",
+        "dev": "npx -y http-server ."
+    },
+    "dependencies": {
+        "esptool-js": "^0.5.2"
+    }
+}

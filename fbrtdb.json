@@ -1,0 +1,51 @@
+{
+  "superadmin": {
+    "name": "sadmin",
+    "email": "jakejejakeje@gmail.com",
+    "createdAt": 1738046266000,
+    "lastActive": 1738046266000
+  },
+  "admins": {
+    "admin_001": {
+      "name": "Admin One",
+      "email": "admin1@example.com",
+      "enabled": true,
+      "createdAt": 1738046266000,
+      "users": {
+        "user_001": true
+      }
+    }
+  },
+  "users": {
+    "user_001": {
+      "name": "User One",
+      "email": "user1@example.com",
+      "role": "user",
+      "createdAt": 1738046266000,
+      "devices": {
+        "ESP_7A3F2C91": true
+      }
+    }
+  },
+  "devices": {
+    "ESP_7A3F2C91": {
+      "details": {
+        "nickname": "pool"
+      },
+      "control": {
+        "esp_send": true,
+        "reset": true,
+        "interval": 2
+      },
+      "sensor_data": {
+        "ph": 7.2,
+        "tds": 450,
+        "turbidity": 1.5,
+        "timestamp": 1738046266000
+      },
+      "users": {
+        "user_001": true
+      }
+    }
+  }
+}
