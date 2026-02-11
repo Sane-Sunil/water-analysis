@@ -1,4 +1,5 @@
-import { dataVizModule } from '../app.js';
+// Redundant import removed to prevent circular dependency
+// import { dataVizModule } from '../app.js';
 import { initializeCharts, loadChartData } from './charts.js';
 
 // Helper to get current user from Firebase
@@ -169,3 +170,12 @@ export function formatTimestamp(timestamp) {
     if (diffMins < 1440) return `${Math.floor(diffMins / 60)}h ago`;
     return `${Math.floor(diffMins / 1440)}d ago`;
 }
+
+window.loadUserData = loadUserData;
+window.getUserRole = getUserRole;
+window.loadDashboardData = loadDashboardData;
+window.updateDashboardStats = updateDashboardStats;
+window.renderDeviceCards = renderDeviceCards;
+window.createDeviceCard = createDeviceCard;
+window.getStatusClass = getStatusClass;
+window.formatTimestamp = formatTimestamp;

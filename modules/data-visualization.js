@@ -12,14 +12,22 @@
 class DataVisualizationModule {
   constructor(firebaseCore, authModule, permissionModule) {
     this.db = firebaseCore;
-    try {
-      this.firestore = firebase.firestore();
-    } catch (e) {
-      console.warn("Firestore initialization failed:", e.message);
-      this.firestore = null;
-    }
     this.auth = authModule;
     this.permissions = permissionModule;
+
+    try {
+      // Only attempt Firestore initialization if it appears to be enabled in Firebase
+      if (typeof firebase !== 'undefined' && firebase.firestore) {
+        this.firestore = firebase.firestore();
+        // Optional: test a simple call to verify database existence
+        // but that might be overkill and cause more logs.
+      } else {
+        this.firestore = null;
+      }
+    } catch (e) {
+      console.log("[DataViz] Firestore not available or not configured:", e.message);
+      this.firestore = null;
+    }
   }
 
   async getDeviceChartData(deviceId, timeRange = '24h') {
@@ -171,7 +179,12 @@ class DataVisualizationModule {
             name: deviceMetadata?.nickname || deviceId,
             isActive: controlData?.esp_send === true,
             status: latestData ? this.getOverallStatus(latestData) : 'unknown',
-            lastUpdate: latestData?.timestamp || 0
+            lastUpdate: latestData?.timestamp || 0,
+            currentData: latestData ? {
+              ph: latestData.ph || 0,
+              tds: latestData.tds || 0,
+              turbidity: latestData.turbidity || 0
+            } : {}
           };
 
           if (summary.isActive) overview.activeDevices++;
@@ -250,7 +263,7 @@ class DataVisualizationModule {
   async getDeviceMetadata(deviceId) {
     try {
       // First try Realtime Database (Preferred for this project structure)
-      const snapshot = await this.db.read(`/devices/${deviceId}/details`);
+      const snapshot = await this.db.read(`/devices/${deviceId}`);
       if (snapshot.exists()) {
         return snapshot.val();
       }

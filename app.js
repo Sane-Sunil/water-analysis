@@ -120,8 +120,12 @@ document.addEventListener('DOMContentLoaded', function () {
 
 async function initializeApp() {
     try {
-        // Initialize Firebase
-        firebase.initializeApp(firebaseConfig);
+        // Initialize Firebase (Check if already initialized)
+        if (!firebase.apps.length) {
+            firebase.initializeApp(firebaseConfig);
+        } else {
+            console.log("Firebase already initialized, skipping duplicate init.");
+        }
 
         // Check if modules are available, otherwise create fallback implementations
         if (typeof FirebaseCore !== 'undefined') {
@@ -178,6 +182,8 @@ async function initializeApp() {
         window.deviceModule = deviceModule;
         window.dataVizModule = dataVizModule;
         window.adminModule = adminModule;
+        window.authModule = authModule;
+        window.permissionModule = permissionModule;
 
         // Set up auth state listener
         firebase.auth().onAuthStateChanged(handleAuthStateChange);
@@ -206,6 +212,7 @@ async function handleAuthStateChange(user) {
                 console.log('Email:', user.email);
                 console.log('Display Name:', user.displayName);
                 console.log('Role:', role);
+                console.log('Sync Role in AuthModule:', authModule.getUserRole());
                 console.log('================');
             });
         });

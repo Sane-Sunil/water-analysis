@@ -153,9 +153,11 @@ class PermissionModule {
 
       // 1. Devices created by this admin
       const allDevicesSnap = await this.db.read('/devices');
+      console.log(`[PermissionModule] Reading /devices for admin ${uid}. Exists:`, allDevicesSnap.exists());
       if (allDevicesSnap.exists()) {
         const allDevices = allDevicesSnap.val();
         for (const [deviceId, deviceData] of Object.entries(allDevices)) {
+          console.log(`[PermissionModule] Checking device ${deviceId}. created_by: ${deviceData.created_by}`);
           if (deviceData.created_by === uid) {
             devices.add(deviceId);
           }
@@ -164,8 +166,10 @@ class PermissionModule {
 
       // 2. Devices assigned to this admin's users
       const adminUsersSnap = await this.db.read(`/admins/${uid}/users`);
+      console.log(`[PermissionModule] Reading /admins/${uid}/users. Exists:`, adminUsersSnap.exists());
       if (adminUsersSnap.exists()) {
         const adminUsers = Object.keys(adminUsersSnap.val());
+        console.log(`[PermissionModule] Admin users found:`, adminUsers);
         for (const userId of adminUsers) {
           const userDevicesSnap = await this.db.read(`/users/${userId}/devices`);
           if (userDevicesSnap.exists()) {

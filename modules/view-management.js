@@ -38,6 +38,7 @@ function showView(viewName) {
     }
 
     // Load view-specific data
+    window.currentView = viewName;
     loadViewData(viewName);
 }
 
@@ -179,9 +180,15 @@ async function loadAdminUsersView() {
     tbody.innerHTML = '<tr><td colspan="5" class="text-center">Loading users...</td></tr>';
 
     try {
-        if (!window.adminModule || !window.adminModule.auth.getCurrentUser() || !window.adminModule.auth.getUserRole()) {
-            console.log('Admin module or user not ready (waiting for role), retrying in 500ms...');
-            setTimeout(loadAdminUsersView, 500);
+        if (!window.adminModule) {
+            console.error('[loadAdminUsersView] CRITICAL: window.adminModule is missing!');
+            tbody.innerHTML = '<tr><td colspan="5" class="text-center text-danger">System error: Admin module not loaded.</td></tr>';
+            return;
+        }
+
+        if (!window.adminModule.auth.getCurrentUser() || !window.adminModule.auth.getUserRole()) {
+            console.log('[loadAdminUsersView] Waiting for auth/role ready...');
+            setTimeout(loadAdminUsersView, 1000);
             return;
         }
 
@@ -290,5 +297,37 @@ async function performCreateUser() {
 window.showView = showView;
 window.loadViewData = loadViewData;
 window.loadAdminUsersView = loadAdminUsersView;
+window.runAdminDiagnostics = async function () {
+    console.log('--- ADMIN DIAGNOSTICS ---');
+    const uid = firebase.auth().currentUser?.uid;
+    console.log('My UID:', uid);
+    if (!uid) return;
+
+    try {
+        const adminSnap = await firebase.database().ref(`/admins/${uid}`).once('value');
+        console.log(`Path /admins/${uid} exists:`, adminSnap.exists());
+        if (adminSnap.exists()) {
+            console.log('Admin Data:', adminSnap.val());
+            const usersIds = adminSnap.val().users ? Object.keys(adminSnap.val().users) : [];
+            console.log('Assigned Users IDs:', usersIds);
+        }
+
+        const userSnap = await firebase.database().ref(`/users/${uid}`).once('value');
+        console.log(`Path /users/${uid} exists:`, userSnap.exists());
+        if (userSnap.exists()) {
+            console.log('User Record Role:', userSnap.val().role);
+        }
+
+        const devicesSnap = await firebase.database().ref('/devices').once('value');
+        if (devicesSnap.exists()) {
+            const myDevices = Object.entries(devicesSnap.val()).filter(([id, data]) => data.created_by === uid);
+            console.log('Devices Created by Me:', myDevices.map(d => d[0]));
+        }
+    } catch (e) {
+        console.error('Diagnostics failed:', e);
+    }
+    console.log('-------------------------');
+    alert('Diagnostics printed to console (F12). Please check and share the results.');
+};
 window.showCreateUserModal = showCreateUserModal;
 window.performCreateUser = performCreateUser;

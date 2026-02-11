@@ -139,11 +139,14 @@ class AdminModule {
     const usersData = {};
 
     for (const userId of users) {
+      console.log(`[AdminModule] Fetching data for assigned user: ${userId}`);
       const userSnap = await this.db.read(`/users/${userId}`);
       if (userSnap.exists()) {
         usersData[userId] = userSnap.val();
       } else {
-        console.warn(`[AdminModule] User ${userId} found in admin list but not in /users`);
+        console.warn(`[AdminModule] User ${userId} found in admin list but not in /users record`);
+        // Fallback to ensure the table row can still be rendered
+        usersData[userId] = { name: 'Unknown User', email: 'N/A', enabled: true };
       }
     }
 
@@ -248,3 +251,5 @@ class AdminModule {
     return { success: true, stats };
   }
 }
+
+window.AdminModule = AdminModule;

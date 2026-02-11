@@ -5,44 +5,20 @@ export function showAuth() {
     document.getElementById('dashboard').style.display = 'none';
 }
 
-export const VIEWS = ['dashboard', 'devices', 'analytics', 'alerts', 'settings', 'superadmin'];
-
 export function showView(viewName) {
-    // Hide all views
-    VIEWS.forEach(view => {
-        const el = document.getElementById(view + '-view');
-        if (el) el.style.display = 'none';
-    });
-
-    // Show selected view
-    const selectedEl = document.getElementById(viewName + '-view');
-    if (selectedEl) selectedEl.style.display = 'block';
-
-    // Update nav active state
-    document.querySelectorAll('.nav-link').forEach(link => {
-        link.classList.remove('active');
-        if (link.getAttribute('onclick')?.includes(`'${viewName}'`)) {
-            link.classList.add('active');
-        }
-    });
-
-    // Handle special view initialization
-    if (viewName === 'superadmin') {
-        loadSuperAdminData();
-    } else if (viewName === 'dashboard') {
-        loadDashboardData();
+    if (window.showView) {
+        window.showView(viewName);
+    } else {
+        console.warn('window.showView not yet available');
     }
 }
-
-// Make globally available
-window.showView = showView;
 
 export function showDashboard() {
     document.getElementById('auth-container').style.display = 'none';
     document.getElementById('dashboard').style.display = 'flex';
 
     // Always reset to dashboard view on login
-    showView('dashboard');
+    window.showView('dashboard');
 }
 
 export function showLoginForm() {
@@ -125,7 +101,7 @@ export function logout() {
         .then(() => {
             // Reset UI state
             document.getElementById('superadmin-nav').style.display = 'none';
-            showView('dashboard'); // Reset to default view
+            window.showView('dashboard'); // Reset to default view
             document.getElementById('user-name').textContent = 'User Name';
             document.getElementById('user-role').textContent = 'User';
             // currentUser will be updated via onAuthStateChanged in app.js

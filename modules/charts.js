@@ -255,3 +255,11 @@ export function updateAnalyticsCharts(chartData) {
         charts.turbidity.update();
     }
 }
+
+window.initializeCharts = initializeCharts;
+window.initializeAnalyticsCharts = initializeAnalyticsCharts;
+window.loadChartData = loadChartData;
+window.updateTrendsChart = updateTrendsChart;
+window.updateStatusChart = updateStatusChart;
+window.loadAnalyticsData = loadAnalyticsData;
+window.updateAnalyticsCharts = updateAnalyticsCharts;

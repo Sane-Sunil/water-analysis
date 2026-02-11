@@ -11,7 +11,7 @@ async function refreshData() {
     try {
         // Reload current view data
         if (typeof loadViewData === 'function') {
-            await loadViewData();
+            await loadViewData(window.currentView || 'dashboard');
         }
         setTimeout(() => {
             button.innerHTML = originalHTML;
@@ -63,6 +63,36 @@ function viewDeviceDetails(deviceId) {
     alert(`Device details for ${deviceId} - Feature coming soon!`);
 }
 
+function getStatusClass(status) {
+    switch (status) {
+        case 'healthy':
+        case 'good':
+            return 'status-healthy';
+        case 'warning':
+        case 'acceptable':
+            return 'status-warning';
+        case 'critical':
+        case 'poor':
+            return 'status-critical';
+        default:
+            return 'status-offline';
+    }
+}
+
+function formatTimestamp(timestamp) {
+    if (!timestamp) return 'Never';
+
+    const date = new Date(timestamp);
+    const now = new Date();
+    const diffMs = now - date;
+    const diffMins = Math.floor(diffMs / 60000);
+
+    if (diffMins < 1) return 'Just now';
+    if (diffMins < 60) return `${diffMins}m ago`;
+    if (diffMins < 1440) return `${Math.floor(diffMins / 60)}h ago`;
+    return `${Math.floor(diffMins / 1440)}d ago`;
+}
+
 // Export all functions to window for global access
 window.showNotification = showNotification;
 window.refreshData = refreshData;
@@ -70,3 +100,5 @@ window.toggleDevice = toggleDevice;
 window.editDevice = editDevice;
 window.saveDeviceChanges = saveDeviceChanges;
 window.viewDeviceDetails = viewDeviceDetails;
+window.getStatusClass = getStatusClass;
+window.formatTimestamp = formatTimestamp;
