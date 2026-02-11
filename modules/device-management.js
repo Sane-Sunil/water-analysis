@@ -16,8 +16,8 @@ class DeviceManagementModule {
   async createDevice(deviceId, deviceData) {
     const canCreateAdmin = await this.permissions.canCreateAdmin();
     const canCreateUser = await this.permissions.canCreateUser();
-    
-    if (!canCreateAdmin &&!canCreateUser) {
+
+    if (!canCreateAdmin && !canCreateUser) {
       return { success: false, error: 'Insufficient permissions' };
     }
 
@@ -36,10 +36,10 @@ class DeviceManagementModule {
       const devicePayload = {
         details: {
           nickname: deviceData.nickname || deviceId,
-         ...(deviceData.details || {})
+          ...(deviceData.details || {})
         },
         control: {
-          esp_send: deviceData.esp_send!== false,
+          esp_send: deviceData.esp_send !== false,
           reset: false,
           interval: deviceData.interval || 2
         },
@@ -63,7 +63,7 @@ class DeviceManagementModule {
 
   async removeDevice(deviceId) {
     const canDeleteAdmin = await this.permissions.canCreateAdmin();
-    
+
     if (!canDeleteAdmin) {
       return { success: false, error: 'Insufficient permissions' };
     }
@@ -162,8 +162,8 @@ class DeviceManagementModule {
       const deviceSnapshot = await this.db.read(`/devices/${deviceId}`);
       if (deviceSnapshot.exists()) {
         const deviceData = deviceSnapshot.val();
-        return { 
-          success: true, 
+        return {
+          success: true,
           device: {
             details: deviceData.details || {},
             control: deviceData.control || {},
@@ -213,21 +213,21 @@ class DeviceManagementModule {
     const userRole = this.auth.getUserRole();
     const currentUser = this.auth.getCurrentUser();
 
-    if (!currentUser ||!userRole) {
+    if (!currentUser || !userRole) {
       return { success: false, error: 'Not authenticated' };
     }
 
     const canCreateAdmin = await this.permissions.canCreateAdmin();
     const canCreateUser = await this.permissions.canCreateUser();
-    
-    if (!canCreateAdmin &&!canCreateUser) {
+
+    if (!canCreateAdmin && !canCreateUser) {
       return { success: false, error: 'Insufficient permissions' };
     }
 
     try {
       const accessibleDevices = await this.permissions.getAccessibleDevices();
       const allDevicesSnapshot = await this.db.read('/devices');
-      
+
       if (!allDevicesSnapshot.exists()) {
         return { success: true, devices: {} };
       }
@@ -335,11 +335,11 @@ class DeviceManagementModule {
       if (sensorSnapshot.exists()) {
         const sensorData = sensorSnapshot.val();
         health.lastDataReceived = sensorData.timestamp || null;
-        
+
         if (health.lastDataReceived) {
           const now = Date.now();
           health.dataAge = now - health.lastDataReceived;
-          
+
           if (health.dataAge < 5 * 60 * 1000) {
             health.status = 'healthy';
           } else if (health.dataAge < 30 * 60 * 1000) {
@@ -384,8 +384,8 @@ class DeviceManagementModule {
       const deviceSnapshot = await this.db.read(`/devices/${deviceId}`);
       if (deviceSnapshot.exists()) {
         const deviceData = deviceSnapshot.val();
-        return { 
-          success: true, 
+        return {
+          success: true,
           info: {
             deviceId,
             created: deviceData.created,
@@ -409,7 +409,7 @@ class DeviceManagementModule {
   }
 
   async validateDeviceId(deviceId) {
-    if (!deviceId || typeof deviceId!== 'string') {
+    if (!deviceId || typeof deviceId !== 'string') {
       return { valid: false, error: 'Device ID must be a non-empty string' };
     }
 
@@ -429,103 +429,110 @@ class DeviceManagementModule {
   }
 }
 
-export function showAddDeviceModal(assignToUserId = null) {
-    pendingAssignUserId = assignToUserId;
-    document.getElementById('addDeviceForm').reset();
+// Global variable for pending user assignment
+let pendingAssignUserId = null;
+let currentManagingUserId = null;
 
-    // Update modal title to reflect context
-    const titleEl = document.querySelector('#addDeviceModal .modal-title');
-    if (assignToUserId) {
-        titleEl.textContent = 'Add & Assign New Device';
-    } else {
-        titleEl.textContent = 'Add New Device';
-    }
+function showAddDeviceModal(assignToUserId = null) {
+  pendingAssignUserId = assignToUserId;
+  document.getElementById('addDeviceForm').reset();
 
-    const modal = new bootstrap.Modal(document.getElementById('addDeviceModal'));
-    modal.show();
+  // Update modal title to reflect context
+  const titleEl = document.querySelector('#addDeviceModal .modal-title');
+  if (assignToUserId) {
+    titleEl.textContent = 'Add & Assign New Device';
+  } else {
+    titleEl.textContent = 'Add New Device';
+  }
+
+  const modal = new bootstrap.Modal(document.getElementById('addDeviceModal'));
+  modal.show();
 }
 
-export function showAddDeviceForCurrentUser() {
-    if (currentManagingUserId) {
-        showAddDeviceModal(currentManagingUserId);
-    }
+function showAddDeviceForCurrentUser() {
+  if (currentManagingUserId) {
+    showAddDeviceModal(currentManagingUserId);
+  }
 }
 
-export async function performAddDevice() {
-    const deviceId = document.getElementById('device-id-input').value.trim();
-    const nickname = document.getElementById('device-nickname-input').value.trim();
-    const interval = parseInt(document.getElementById('device-interval-input').value);
+async function performAddDevice() {
+  const deviceId = document.getElementById('device-id-input').value.trim();
+  const nickname = document.getElementById('device-nickname-input').value.trim();
+  const interval = parseInt(document.getElementById('device-interval-input').value);
 
-    if (!deviceId) {
-        showNotification('Device ID is required', 'error');
-        return;
-    }
+  if (!deviceId) {
+    showNotification('Device ID is required', 'error');
+    return;
+  }
 
-    if (!deviceId.startsWith('ESP_')) {
-        showNotification('Device ID must start with ESP_', 'error');
-        return;
-    }
+  if (!deviceId.startsWith('ESP_')) {
+    showNotification('Device ID must start with ESP_', 'error');
+    return;
+  }
 
-    const btn = event.target;
-    // Check if event.target is button or icon inside
-    const buttonEl = btn.closest('button') || btn;
-    const originalText = buttonEl.innerHTML;
-    buttonEl.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Adding...';
-    buttonEl.disabled = true;
+  const btn = event.target;
+  // Check if event.target is button or icon inside
+  const buttonEl = btn.closest('button') || btn;
+  const originalText = buttonEl.innerHTML;
+  buttonEl.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Adding...';
+  buttonEl.disabled = true;
 
-    try {
-        const result = await deviceModule.createDevice(deviceId, { nickname, interval });
-        if (result.success) {
-            showNotification('Device created successfully', 'success');
+  try {
+    const result = await deviceModule.createDevice(deviceId, { nickname, interval });
+    if (result.success) {
+      showNotification('Device created successfully', 'success');
 
-            // Auto-assign if pending user
-            if (pendingAssignUserId) {
-                const assignResult = await deviceModule.grantDeviceVisibility(pendingAssignUserId, deviceId);
-                if (assignResult.success) {
-                    showNotification(`Device assigned to user`, 'success');
-                    // Refresh User Devices List if open
-                    if (currentManagingUserId === pendingAssignUserId) {
-                        loadUserDevicesList(currentManagingUserId);
-                    }
-                } else {
-                    showNotification('Device created but failed to assign: ' + assignResult.error, 'warning');
-                }
-            }
-
-            const modalEl = document.getElementById('addDeviceModal');
-            const modal = bootstrap.Modal.getInstance(modalEl);
-            modal.hide();
-
-            if (!pendingAssignUserId) {
-                showNotification('Device added. Please assign it to a user to see data.', 'info');
-            }
-
-            // Try to refresh devices view if applicable
-            if (document.getElementById('devices-view').style.display !== 'none') {
-                if (typeof loadDevicesView === 'function') {
-                    loadDevicesView(); // Hypothetical
-                } else {
-                    loadViewData('devices');
-                }
-            }
-
-            // Refresh Admin Users View (device usage counts might change)
-            if (document.getElementById('admin-users-view').style.display !== 'none') {
-                loadAdminUsersView();
-            }
-
+      // Auto-assign if pending user
+      if (pendingAssignUserId) {
+        const assignResult = await deviceModule.grantDeviceVisibility(pendingAssignUserId, deviceId);
+        if (assignResult.success) {
+          showNotification(`Device assigned to user`, 'success');
+          // Refresh User Devices List if open
+          if (currentManagingUserId === pendingAssignUserId) {
+            loadUserDevicesList(currentManagingUserId);
+          }
         } else {
-            showNotification('Failed to create device: ' + result.error, 'error');
+          showNotification('Device created but failed to assign: ' + assignResult.error, 'warning');
         }
-    } catch (error) {
-        showNotification('Error: ' + error.message, 'error');
-    } finally {
-        buttonEl.innerHTML = originalText;
-        buttonEl.disabled = false;
-        if (!document.getElementById('addDeviceModal').classList.contains('show')) {
-            pendingAssignUserId = null; // Reset if modal closed (though strictly happen before)
+      }
+
+      const modalEl = document.getElementById('addDeviceModal');
+      const modal = bootstrap.Modal.getInstance(modalEl);
+      modal.hide();
+
+      if (!pendingAssignUserId) {
+        showNotification('Device added. Please assign it to a user to see data.', 'info');
+      }
+
+      // Try to refresh devices view if applicable
+      if (document.getElementById('devices-view').style.display !== 'none') {
+        if (typeof loadDevicesView === 'function') {
+          loadDevicesView(); // Hypothetical
+        } else {
+          loadViewData('devices');
         }
+      }
+
+      // Refresh Admin Users View (device usage counts might change)
+      if (document.getElementById('admin-users-view').style.display !== 'none') {
+        loadAdminUsersView();
+      }
+
+    } else {
+      showNotification('Failed to create device: ' + result.error, 'error');
     }
+  } catch (error) {
+    showNotification('Error: ' + error.message, 'error');
+  } finally {
+    buttonEl.innerHTML = originalText;
+    buttonEl.disabled = false;
+    if (!document.getElementById('addDeviceModal').classList.contains('show')) {
+      pendingAssignUserId = null; // Reset if modal closed (though strictly happen before)
+    }
+  }
 }
 
 window.DeviceManagementModule = DeviceManagementModule;
+window.showAddDeviceModal = showAddDeviceModal;
+window.showAddDeviceForCurrentUser = showAddDeviceForCurrentUser;
+window.performAddDevice = performAddDevice;

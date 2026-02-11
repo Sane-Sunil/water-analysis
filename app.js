@@ -16,93 +16,87 @@ let currentUser = null;
 let charts = {};
 
 
-import {showAuth, 
+import {
+    showAuth,
     // showView, 
-    showDashboard, 
-    showLoginForm, 
-    showRegisterForm, 
-    login, 
-    register, 
-    logout, 
-    showAuthError, 
-    hideAuthError} from './modules/auth-app.js';
+    showDashboard,
+    showLoginForm,
+    showRegisterForm,
+    login,
+    register,
+    logout,
+    showAuthError,
+    hideAuthError
+} from './modules/auth-app.js';
 
-import {loadUserData,
+import {
+    loadUserData,
     getUserRole,
     loadDashboardData,
     updateDashboardStats,
     renderDeviceCards,
     createDeviceCard,
     getStatusClass,
-    formatTimestamp} from './modules/dashboard-app.js';
+    formatTimestamp
+} from './modules/dashboard-app.js';
 
-import {showView,
-    loadViewData,
-    loadDevicesTable,
-    createDeviceTableRow,
-    loadAnalyticsCharts,
-    loadAlerts,
-    renderAlerts} from './modules/view-management.js'
+// Functions from view-management.js are loaded as window globals
 
-import {initializeCharts,
+import {
+    initializeCharts,
     initializeAnalyticsCharts,
     loadChartData,
     updateTrendsChart,
     updateStatusChart,
     loadAnalyticsData,
-    updateAnalyticsCharts} from './modules/charts.js';
+    updateAnalyticsCharts
+} from './modules/charts.js';
 
-import {refreshData,
-    toggleDevice,
-    editDevice,
-    saveDeviceChanges} from './modules/utils.js';
+// Functions from utils.js and view-management.js are loaded as window globals
 
-import {loadSuperAdminData,
-loadSuperAdminStats,
-loadAdminsTable,
-loadUsersTable,
-showCreateAdminModal,
-createNewAdmin,
-toggleAdmin,
-deleteAdmin,
-setupAdminTableListeners,
-filterAdmins,
-toggleAllAdminCheckboxes,
-updateBulkActions,
-bulkEnableAdmins,
-bulkDisableAdmins,
-bulkDeleteAdmins,
-refreshAdmins,
-showAdminDetail,
-loadAdminStats,
-loadAdminUsers,
-loadAdminDevices,
-loadAdminActivity,
-getActivityIcon,
-getActivityColor,
-logAdminActivity,
-showAssignUserModal,
-loadAvailableDevicesCheckboxes,
-assignUserToAdmin,
-revokeUserFromAdmin,
-editAdminInfo,
-saveAdminInfoEdit,
-toggleAdminStatus,
-saveAdminChanges,
-showNotification,
-viewAdmin,
-viewUser,
-assignUserToAdminFromTable,
-performUserAssignment} from './modules/superadmin.js';
+import {
+    loadSuperAdminData,
+    loadSuperAdminStats,
+    loadAdminsTable,
+    loadUsersTable,
+    showCreateAdminModal,
+    createNewAdmin,
+    toggleAdmin,
+    deleteAdmin,
+    setupAdminTableListeners,
+    filterAdmins,
+    toggleAllAdminCheckboxes,
+    updateBulkActions,
+    bulkEnableAdmins,
+    bulkDisableAdmins,
+    bulkDeleteAdmins,
+    refreshAdmins,
+    showAdminDetail,
+    loadAdminStats,
+    loadAdminUsers,
+    loadAdminDevices,
+    loadAdminActivity,
+    getActivityIcon,
+    getActivityColor,
+    logAdminActivity,
+    showAssignUserModal,
+    loadAvailableDevicesCheckboxes,
+    assignUserToAdmin,
+    revokeUserFromAdmin,
+    editAdminInfo,
+    saveAdminInfoEdit,
+    toggleAdminStatus,
+    saveAdminChanges,
+    showNotification,
+    viewAdmin,
+    viewUser,
+    assignUserToAdminFromTable,
+    performUserAssignment
+} from './modules/superadmin.js';
 
-import {showUserDevicesModal,
-    loadUserDevicesList,
-    performAssignDeviceToUser,
-    performRemoveDeviceFromUser} from './modules/user-device-management.js';
+// user-device-management.js functions are loaded as window globals from regular script
 
-import {showAddDeviceModal,
-    showAddDeviceForCurrentUser,
-    performAddDevice} from './modules/device-management.js'
+// Device management functions are loaded as global window functions from device-management.js script
 
 // Firebase configuration - Replace with your actual config
 const firebaseConfig = {
@@ -115,6 +109,9 @@ const firebaseConfig = {
     appId: "1:208459059031:web:2c6dd9f6219f0f4c9ef812",
     measurementId: "G-M35QSFEHNQ"
 };
+
+// Export firebaseConfig to window for access from other modules
+window.firebaseConfig = firebaseConfig;
 
 // Initialize app when DOM is loaded
 document.addEventListener('DOMContentLoaded', function () {
@@ -176,6 +173,11 @@ async function initializeApp() {
             espControlModule = new ESPControlModule(firebaseCore, authModule, permissionModule);
         }
 
+        // Export modules to window for global access
+        window.espControlModule = espControlModule;
+        window.deviceModule = deviceModule;
+        window.dataVizModule = dataVizModule;
+        window.adminModule = adminModule;
 
         // Set up auth state listener
         firebase.auth().onAuthStateChanged(handleAuthStateChange);
@@ -401,13 +403,8 @@ window.register = register;
 window.logout = logout;
 window.showLoginForm = showLoginForm;
 window.showRegisterForm = showRegisterForm;
-window.showView = showView;
-// window.viewDeviceDetails = viewDeviceDetails;
-window.toggleDevice = toggleDevice;
-window.refreshData = refreshData;
-window.showAddDeviceModal = showAddDeviceModal;
-window.editDevice = editDevice;
-window.saveDeviceChanges = saveDeviceChanges;
+// showView, refreshData, toggleDevice, editDevice, saveDeviceChanges are loaded from regular scripts
+
 
 // Superadmin functions
 window.loadSuperAdminData = loadSuperAdminData;
@@ -429,19 +426,14 @@ window.assignUserToAdmin = assignUserToAdmin;
 // window.performToggleUserStatus = performToggleUserStatus;
 // window.performDeleteUser = performDeleteUser;
 // window.performEditUserPrompt = performEditUserPrompt;
+window.viewUser = viewUser;
+window.assignUserToAdminFromTable = assignUserToAdminFromTable;
+window.performUserAssignment = performUserAssignment;
+
+// user-device-management functions are loaded from regular script with their own window exports
 
 /* User Device Management */
 
-window.showUserDevicesModal = showUserDevicesModal;
-window.performAssignDeviceToUser = performAssignDeviceToUser;
-window.performRemoveDeviceFromUser = performRemoveDeviceFromUser;
 
 /* Device Management */
-let pendingAssignUserId = null;
-
-
-
-window.showAddDeviceModal = showAddDeviceModal;
-window.showAddDeviceForCurrentUser = showAddDeviceForCurrentUser;
-window.performAddDevice = performAddDevice;
-
+// Device management functions are now loaded via window from device-management.js

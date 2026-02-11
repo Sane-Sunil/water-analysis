@@ -1,4 +1,4 @@
-import {loadDashboardData} from './dashboard-app.js';
+import { loadDashboardData } from './dashboard-app.js';
 
 export function showAuth() {
     document.getElementById('auth-container').style.display = 'flex';
@@ -128,7 +128,7 @@ export function logout() {
             showView('dashboard'); // Reset to default view
             document.getElementById('user-name').textContent = 'User Name';
             document.getElementById('user-role').textContent = 'User';
-            currentUser = null;
+            // currentUser will be updated via onAuthStateChanged in app.js
         });
 }
 
@@ -141,3 +141,10 @@ export function showAuthError(message) {
 export function hideAuthError() {
     document.getElementById('auth-error').style.display = 'none';
 }
+
+// Export auth functions to window for HTML onclick handlers
+window.login = login;
+window.register = register;
+window.logout = logout;
+window.showLoginForm = showLoginForm;
+window.showRegisterForm = showRegisterForm;

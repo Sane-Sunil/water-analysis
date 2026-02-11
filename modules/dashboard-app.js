@@ -1,6 +1,13 @@
-import {dataVizModule} from '../app.js';
+import { dataVizModule } from '../app.js';
+import { initializeCharts, loadChartData } from './charts.js';
+
+// Helper to get current user from Firebase
+function getCurrentUser() {
+    return firebase.auth().currentUser;
+}
 
 export async function loadUserData() {
+    const currentUser = getCurrentUser();
     if (!currentUser) return;
 
     // Update user info in sidebar
@@ -27,6 +34,8 @@ export async function loadUserData() {
 
 export async function getUserRole() {
     try {
+        const currentUser = getCurrentUser();
+        if (!currentUser) return 'user';
         const uid = currentUser.uid;
         const email = currentUser.email;
 

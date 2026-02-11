@@ -130,18 +130,24 @@ class AdminModule {
     const currentUser = this.auth.getCurrentUser();
     const userRole = this.auth.getUserRole();
 
-    if (!currentUser || userRole !== 'admin') {
+    if (!currentUser || (userRole !== 'admin' && userRole !== 'superadmin')) {
       return { success: false, error: 'Insufficient permissions' };
     }
 
     const users = await this.permissions.getAccessibleUsers();
+    console.log('[AdminModule] Accessible users:', users);
     const usersData = {};
 
     for (const userId of users) {
       const userSnap = await this.db.read(`/users/${userId}`);
-      if (userSnap.exists()) usersData[userId] = userSnap.val();
+      if (userSnap.exists()) {
+        usersData[userId] = userSnap.val();
+      } else {
+        console.warn(`[AdminModule] User ${userId} found in admin list but not in /users`);
+      }
     }
 
+    console.log('[AdminModule] Final users data:', usersData);
     return { success: true, users: usersData };
   }
 
@@ -185,7 +191,7 @@ class AdminModule {
     const currentUser = this.auth.getCurrentUser();
     const userRole = this.auth.getUserRole();
 
-    if (!currentUser || userRole !== 'admin') {
+    if (!currentUser || (userRole !== 'admin' && userRole !== 'superadmin')) {
       return { success: false, error: 'Insufficient permissions' };
     }
 
@@ -221,7 +227,7 @@ class AdminModule {
     const currentUser = this.auth.getCurrentUser();
     const userRole = this.auth.getUserRole();
 
-    if (!currentUser || userRole !== 'admin') {
+    if (!currentUser || (userRole !== 'admin' && userRole !== 'superadmin')) {
       return { success: false, error: 'Insufficient permissions' };
     }
 

@@ -178,7 +178,9 @@ class PermissionModule {
     }
 
     if (role === 'admin') {
+      console.log(`[PermissionModule] Reading admin users from /admins/${uid}/users`);
       const snap = await this.db.read(`/admins/${uid}/users`);
+      console.log('[PermissionModule] Admin users snap exists:', snap.exists(), 'val:', snap.val());
       return snap.exists() ? Object.keys(snap.val()) : [];
     }
 

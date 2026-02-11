@@ -1,3 +1,6 @@
+// Global charts object to store chart instances
+const charts = {};
+
 export function initializeCharts() {
     // Trends chart
     const trendsCtx = document.getElementById('trends-chart').getContext('2d');

@@ -1,4 +1,5 @@
-export function showView(viewName) {
+
+function showView(viewName) {
     // Hide all views
     document.querySelectorAll('.view-content').forEach(view => {
         view.style.display = 'none';
@@ -40,7 +41,7 @@ export function showView(viewName) {
     loadViewData(viewName);
 }
 
-export async function loadViewData(viewName) {
+async function loadViewData(viewName) {
     switch (viewName) {
         case 'dashboard':
             await loadDashboardData();
@@ -63,7 +64,7 @@ export async function loadViewData(viewName) {
     }
 }
 
-export async function loadDevicesTable() {
+async function loadDevicesTable() {
     try {
         const overviewResult = await dataVizModule.getAllDevicesOverview();
         if (overviewResult.success) {
@@ -80,7 +81,7 @@ export async function loadDevicesTable() {
     }
 }
 
-export function createDeviceTableRow(device) {
+function createDeviceTableRow(device) {
     const statusClass = getStatusClass(device.status);
     const lastUpdate = formatTimestamp(device.lastUpdate);
 
@@ -107,13 +108,13 @@ export function createDeviceTableRow(device) {
     `;
 }
 
-export async function loadAnalyticsCharts() {
+async function loadAnalyticsCharts() {
     // Initialize analytics charts
     initializeAnalyticsCharts();
     await loadAnalyticsData();
 }
 
-export async function loadAlerts() {
+async function loadAlerts() {
     const alertsList = document.getElementById('alerts-list');
     alertsList.innerHTML = '<div class="loading">Loading alerts...</div>';
 
@@ -142,7 +143,7 @@ export async function loadAlerts() {
     }
 }
 
-export function renderAlerts(alerts) {
+function renderAlerts(alerts) {
     const alertsList = document.getElementById('alerts-list');
 
     if (alerts.length === 0) {
@@ -168,3 +169,128 @@ export function renderAlerts(alerts) {
         `;
     }).join('');
 }
+
+// Stub for loadAdminUsersView - to be implemented in admin.js
+async function loadAdminUsersView() {
+    console.log('Loading admin users view...');
+    const tbody = document.getElementById('admin-users-list');
+    if (!tbody) return;
+
+    tbody.innerHTML = '<tr><td colspan="5" class="text-center">Loading users...</td></tr>';
+
+    try {
+        if (!window.adminModule || !window.adminModule.auth.getCurrentUser() || !window.adminModule.auth.getUserRole()) {
+            console.log('Admin module or user not ready (waiting for role), retrying in 500ms...');
+            setTimeout(loadAdminUsersView, 500);
+            return;
+        }
+
+        const result = await adminModule.getAssignedUsers();
+        if (result.success) {
+            tbody.innerHTML = '';
+
+            if (Object.keys(result.users).length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">No users found. Click "Add User" to create one.</td></tr>';
+                return;
+            }
+
+            for (const [userId, userData] of Object.entries(result.users)) {
+                const deviceCount = Object.keys(userData.devices || {}).length;
+                const status = userData.enabled !== false ? 'Active' : 'Disabled';
+                const statusClass = userData.enabled !== false ? 'success' : 'secondary';
+
+                const row = `
+                    <tr>
+                        <td>${userData.name || 'Unknown'}</td>
+                        <td>${userData.email || 'N/A'}</td>
+                        <td><span class="badge bg-${statusClass}">${status}</span></td>
+                        <td>${deviceCount}</td>
+                        <td>
+                            <button class="btn btn-sm btn-primary" onclick="showUserDevicesModal('${userId}', '${userData.name}')">
+                                <i class="fas fa-cog"></i> Manage Devices
+                            </button>
+                        </td>
+                    </tr>
+                `;
+                tbody.innerHTML += row;
+            }
+        } else {
+            tbody.innerHTML = `<tr><td colspan="5" class="text-center text-danger">Error: ${result.error}</td></tr>`;
+        }
+    } catch (error) {
+        console.error('Error loading admin users:', error);
+        tbody.innerHTML = `<tr><td colspan="5" class="text-center text-danger">Error: ${error.message}</td></tr>`;
+    }
+}
+loadAdminUsersView();
+
+// Show create user modal
+function showCreateUserModal() {
+    // Clear form
+    document.getElementById('user-create-name').value = '';
+    document.getElementById('user-create-email').value = '';
+    document.getElementById('user-create-password').value = '';
+
+    // Show modal
+    const modal = new bootstrap.Modal(document.getElementById('createUserModal'));
+    modal.show();
+}
+
+// Perform create user action
+async function performCreateUser() {
+    const name = document.getElementById('user-create-name').value.trim();
+    const email = document.getElementById('user-create-email').value.trim();
+    const password = document.getElementById('user-create-password').value;
+
+    if (!name || !email || !password) {
+        showNotification('Please fill in all fields', 'error');
+        return;
+    }
+
+    if (password.length < 6) {
+        showNotification('Password must be at least 6 characters', 'error');
+        return;
+    }
+
+    // Email validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+        showNotification('Please enter a valid email address', 'error');
+        return;
+    }
+
+    const btn = event.target;
+    const originalText = btn.innerHTML;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Creating...';
+    btn.disabled = true;
+
+    try {
+        const result = await adminModule.createUser({ name, email, password });
+
+        if (result.success) {
+            showNotification('User created successfully!', 'success');
+
+            // Close modal
+            const modal = bootstrap.Modal.getInstance(document.getElementById('createUserModal'));
+            modal.hide();
+
+            // Refresh user list
+            await loadAdminUsersView();
+        } else {
+            showNotification('Failed to create user: ' + result.error, 'error');
+        }
+    } catch (error) {
+        console.error('Error creating user:', error);
+        showNotification('Error: ' + error.message, 'error');
+    } finally {
+        btn.innerHTML = originalText;
+        btn.disabled = false;
+    }
+}
+
+// Export functions to window for global access
+window.showView = showView;
+window.loadViewData = loadViewData;
+window.loadAdminUsersView = loadAdminUsersView;
+window.showCreateUserModal = showCreateUserModal;
+window.performCreateUser = performCreateUser;

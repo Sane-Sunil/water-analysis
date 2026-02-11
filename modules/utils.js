@@ -1,15 +1,18 @@
 function showNotification(message, type = 'info') {
-  alert(message); // or your toast implementation
+    alert(message); // or your toast implementation
 }
 
-export async function refreshData() {
+async function refreshData() {
     const button = event.target.closest('button');
     const originalHTML = button.innerHTML;
     button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Refreshing...';
     button.disabled = true;
 
     try {
-        await loadDashboardData();
+        // Reload current view data
+        if (typeof loadViewData === 'function') {
+            await loadViewData();
+        }
         setTimeout(() => {
             button.innerHTML = originalHTML;
             button.disabled = false;
@@ -21,7 +24,7 @@ export async function refreshData() {
     }
 }
 
-export async function toggleDevice(deviceId) {
+async function toggleDevice(deviceId) {
     if (!espControlModule) {
         showNotification('ESP Control Module not loaded', 'error');
         return;
@@ -43,14 +46,27 @@ export async function toggleDevice(deviceId) {
     }
 }
 
-export function editDevice(deviceId) {
+function editDevice(deviceId) {
     // Implementation for editing device
     console.log(`Edit device ${deviceId}`);
 }
 
-export function saveDeviceChanges() {
+function saveDeviceChanges() {
     // Implementation for saving device changes
     console.log('Save device changes');
 }
 
+// Missing viewDeviceDetails function
+function viewDeviceDetails(deviceId) {
+    console.log('View device details:', deviceId);
+    // TODO: Implement device details modal
+    alert(`Device details for ${deviceId} - Feature coming soon!`);
+}
+
+// Export all functions to window for global access
 window.showNotification = showNotification;
+window.refreshData = refreshData;
+window.toggleDevice = toggleDevice;
+window.editDevice = editDevice;
+window.saveDeviceChanges = saveDeviceChanges;
+window.viewDeviceDetails = viewDeviceDetails;
