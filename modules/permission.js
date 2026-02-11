@@ -43,13 +43,20 @@ class PermissionModule {
     }
 
     if (role === 'admin') {
-      const adminUsersSnap = await this.db.read(`/admins/${uid}/users`);
-      if (!adminUsersSnap.exists()) return false;
+      const deviceSnap = await this.db.read(`/devices/${deviceId}`);
+      if (deviceSnap.exists()) {
+        const deviceData = deviceSnap.val();
+        // Admin can access if they created it OR if it belongs to one of their users
+        if (deviceData.created_by === uid) return true;
 
-      const adminUsers = Object.keys(adminUsersSnap.val());
-      for (const userId of adminUsers) {
-        const userDeviceSnap = await this.db.read(`/users/${userId}/devices/${deviceId}`);
-        if (userDeviceSnap.exists()) return true;
+        const adminUsersSnap = await this.db.read(`/admins/${uid}/users`);
+        if (adminUsersSnap.exists()) {
+          const adminUsers = Object.keys(adminUsersSnap.val());
+          for (const userId of adminUsers) {
+            const userDeviceSnap = await this.db.read(`/users/${userId}/devices/${deviceId}`);
+            if (userDeviceSnap.exists()) return true;
+          }
+        }
       }
     }
 
@@ -142,16 +149,28 @@ class PermissionModule {
     }
 
     if (role === 'admin') {
-      const adminUsersSnap = await this.db.read(`/admins/${uid}/users`);
-      if (!adminUsersSnap.exists()) return [];
-
-      const adminUsers = Object.keys(adminUsersSnap.val());
       const devices = new Set();
 
-      for (const userId of adminUsers) {
-        const userDevicesSnap = await this.db.read(`/users/${userId}/devices`);
-        if (userDevicesSnap.exists()) {
-          Object.keys(userDevicesSnap.val()).forEach(d => devices.add(d));
+      // 1. Devices created by this admin
+      const allDevicesSnap = await this.db.read('/devices');
+      if (allDevicesSnap.exists()) {
+        const allDevices = allDevicesSnap.val();
+        for (const [deviceId, deviceData] of Object.entries(allDevices)) {
+          if (deviceData.created_by === uid) {
+            devices.add(deviceId);
+          }
+        }
+      }
+
+      // 2. Devices assigned to this admin's users
+      const adminUsersSnap = await this.db.read(`/admins/${uid}/users`);
+      if (adminUsersSnap.exists()) {
+        const adminUsers = Object.keys(adminUsersSnap.val());
+        for (const userId of adminUsers) {
+          const userDevicesSnap = await this.db.read(`/users/${userId}/devices`);
+          if (userDevicesSnap.exists()) {
+            Object.keys(userDevicesSnap.val()).forEach(d => devices.add(d));
+          }
         }
       }
 

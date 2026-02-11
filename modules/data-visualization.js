@@ -12,7 +12,12 @@
 class DataVisualizationModule {
   constructor(firebaseCore, authModule, permissionModule) {
     this.db = firebaseCore;
-    this.firestore = firebase.firestore();
+    try {
+      this.firestore = firebase.firestore();
+    } catch (e) {
+      console.warn("Firestore initialization failed:", e.message);
+      this.firestore = null;
+    }
     this.auth = authModule;
     this.permissions = permissionModule;
   }
@@ -26,12 +31,12 @@ class DataVisualizationModule {
     try {
       const latestData = await this.getLatestSensorData(deviceId);
       const historicalData = await this.getHistoricalData(deviceId, timeRange);
-      
+
       const allData = this.mergeLatestAndHistorical(latestData, historicalData);
       const chartData = this.formatChartData(allData, timeRange);
-      
-      return { 
-        success: true, 
+
+      return {
+        success: true,
         data: chartData,
         metadata: {
           deviceId,
@@ -47,7 +52,7 @@ class DataVisualizationModule {
 
   async getMultiDeviceComparison(deviceIds) {
     const results = [];
-    
+
     for (const deviceId of deviceIds) {
       const canView = await this.permissions.canViewDeviceData(deviceId);
       if (!canView) {
@@ -80,9 +85,9 @@ class DataVisualizationModule {
     try {
       const historicalData = await this.getHistoricalData(deviceId, timeRange);
       const trendData = this.calculateTrend(historicalData, metric, timeRange);
-      
-      return { 
-        success: true, 
+
+      return {
+        success: true,
         data: trendData,
         metadata: {
           deviceId,
@@ -110,20 +115,20 @@ class DataVisualizationModule {
       ]);
 
       const recentTrends = await this.getRecentTrends(deviceId, '1h');
-      
+
       const dashboard = {
         deviceId,
         name: deviceMetadata?.nickname || 'Unknown Device',
         isActive: controlData?.esp_send === true,
         lastUpdate: latestData?.timestamp || 0,
-        currentData: latestData? {
+        currentData: latestData ? {
           ph: latestData.ph || 0,
           tds: latestData.tds || 0,
           turbidity: latestData.turbidity || 0
         } : {},
-        status: latestData? this.getOverallStatus(latestData) : 'unknown',
-        alerts: latestData? this.generateAlerts(latestData) : [],
-        charts: latestData? this.generateDashboardCharts(latestData, recentTrends) : {}
+        status: latestData ? this.getOverallStatus(latestData) : 'unknown',
+        alerts: latestData ? this.generateAlerts(latestData) : [],
+        charts: latestData ? this.generateDashboardCharts(latestData, recentTrends) : {}
       };
 
       return { success: true, dashboard };
@@ -136,7 +141,7 @@ class DataVisualizationModule {
     const currentUser = this.auth.getCurrentUser();
     const userRole = this.auth.getUserRole();
 
-    if (!currentUser ||!userRole) {
+    if (!currentUser || !userRole) {
       return { success: false, error: 'Not authenticated' };
     }
 
@@ -165,12 +170,12 @@ class DataVisualizationModule {
             deviceId,
             name: deviceMetadata?.nickname || deviceId,
             isActive: controlData?.esp_send === true,
-            status: latestData? this.getOverallStatus(latestData) : 'unknown',
+            status: latestData ? this.getOverallStatus(latestData) : 'unknown',
             lastUpdate: latestData?.timestamp || 0
           };
 
           if (summary.isActive) overview.activeDevices++;
-          
+
           if (summary.status === 'healthy' || summary.status === 'good') {
             overview.healthyDevices++;
           } else if (summary.status === 'critical') {
@@ -196,7 +201,7 @@ class DataVisualizationModule {
   async getLatestSensorData(deviceId) {
     try {
       const snapshot = await this.db.read(`/devices/${deviceId}/sensor_data`);
-      return snapshot.exists()? snapshot.val() : null;
+      return snapshot.exists() ? snapshot.val() : null;
     } catch (error) {
       throw new Error(`Failed to fetch latest sensor data: ${error.message}`);
     }
@@ -207,26 +212,36 @@ class DataVisualizationModule {
       const endTime = new Date();
       const startTime = this.getStartTime(timeRange, endTime);
 
-      const query = this.firestore
-       .collection('sensor_data')
-       .doc(deviceId)
-       .collection('readings')
-       .where('timestamp', '>=', startTime)
-       .where('timestamp', '<=', endTime)
-       .orderBy('timestamp', 'desc')
-       .limit(1000);
+      // Check if firestore is initialized and reachable
+      if (!this.firestore) {
+        console.warn('Firestore not initialized, historical data unavailable');
+        return [];
+      }
 
-      const snapshot = await query.get();
+      const query = this.firestore
+        .collection('sensor_data')
+        .doc(deviceId)
+        .collection('readings')
+        .where('timestamp', '>=', startTime)
+        .where('timestamp', '<=', endTime)
+        .orderBy('timestamp', 'desc')
+        .limit(1000);
+
+      const snapshot = await query.get().catch(err => {
+        console.warn('Firestore fetch failed (likely no DB):', err.message);
+        return { docs: [] };
+      });
       return snapshot.docs.map(doc => doc.data());
     } catch (error) {
-      throw new Error(`Failed to fetch historical data: ${error.message}`);
+      console.warn(`Failed to fetch historical data: ${error.message}`);
+      return [];
     }
   }
 
   async getControlData(deviceId) {
     try {
       const snapshot = await this.db.read(`/devices/${deviceId}/control`);
-      return snapshot.exists()? snapshot.val() : null;
+      return snapshot.exists() ? snapshot.val() : null;
     } catch (error) {
       throw new Error(`Failed to fetch control data: ${error.message}`);
     }
@@ -234,28 +249,44 @@ class DataVisualizationModule {
 
   async getDeviceMetadata(deviceId) {
     try {
-      const doc = await this.firestore.collection('devices').doc(deviceId).get();
-      return doc.exists? doc.data() : null;
+      // First try Realtime Database (Preferred for this project structure)
+      const snapshot = await this.db.read(`/devices/${deviceId}/details`);
+      if (snapshot.exists()) {
+        return snapshot.val();
+      }
+
+      // Fallback to Firestore if it exists
+      if (this.firestore) {
+        const doc = await this.firestore.collection('devices').doc(deviceId).get().catch(() => null);
+        if (doc && doc.exists) {
+          return doc.data();
+        }
+      }
+
+      return null;
     } catch (error) {
-      throw new Error(`Failed to fetch device metadata: ${error.message}`);
+      console.warn(`Failed to fetch device metadata for ${deviceId}: ${error.message}`);
+      return null;
     }
   }
 
   async getRecentTrends(deviceId, timeRange = '1h') {
     try {
+      if (!this.firestore) return [];
+
       const endTime = new Date();
       const startTime = this.getStartTime(timeRange, endTime);
 
       const query = this.firestore
-       .collection('sensor_data')
-       .doc(deviceId)
-       .collection('readings')
-       .where('timestamp', '>=', startTime)
-       .where('timestamp', '<=', endTime)
-       .orderBy('timestamp', 'desc')
-       .limit(10);
+        .collection('sensor_data')
+        .doc(deviceId)
+        .collection('readings')
+        .where('timestamp', '>=', startTime)
+        .where('timestamp', '<=', endTime)
+        .orderBy('timestamp', 'desc')
+        .limit(10);
 
-      const snapshot = await query.get();
+      const snapshot = await query.get().catch(() => ({ docs: [] }));
       return snapshot.docs.map(doc => doc.data());
     } catch (error) {
       return [];
@@ -264,7 +295,7 @@ class DataVisualizationModule {
 
   getStartTime(timeRange, endTime) {
     const startTime = new Date(endTime);
-    
+
     switch (timeRange) {
       case '1h':
         startTime.setHours(startTime.getHours() - 1);
@@ -281,17 +312,17 @@ class DataVisualizationModule {
       default:
         startTime.setDate(startTime.getDate() - 1);
     }
-    
+
     return startTime;
   }
 
   mergeLatestAndHistorical(latestData, historicalData) {
     const allData = [...historicalData];
-    
-    if (latestData &&!historicalData.some(data => data.timestamp === latestData.timestamp)) {
+
+    if (latestData && !historicalData.some(data => data.timestamp === latestData.timestamp)) {
       allData.push(latestData);
     }
-    
+
     return allData.sort((a, b) => a.timestamp - b.timestamp);
   }
 
@@ -405,17 +436,17 @@ class DataVisualizationModule {
 
   calculateTrendDirection(values) {
     if (values.length < 2) return 'stable';
-    
+
     const firstHalf = values.slice(Math.floor(values.length / 2));
     const secondHalf = values.slice(0, Math.floor(values.length / 2));
-    
+
     const firstAvg = firstHalf.reduce((a, b) => a + b, 0) / firstHalf.length;
     const secondAvg = secondHalf.reduce((a, b) => a + b, 0) / secondHalf.length;
-    
+
     const change = (firstAvg - secondAvg) / secondAvg;
-    
+
     if (Math.abs(change) < 0.05) return 'stable';
-    return change > 0? 'increasing' : 'decreasing';
+    return change > 0 ? 'increasing' : 'decreasing';
   }
 
   getMetricStatus(value, metric) {
@@ -443,7 +474,7 @@ class DataVisualizationModule {
 
   getMetricRecommendations(value, metric) {
     const recommendations = [];
-    
+
     if (metric === 'ph') {
       if (value < 6.5) recommendations.push('Consider adding alkalinity agents');
       if (value > 8.5) recommendations.push('Consider adding pH reducers');
@@ -465,8 +496,8 @@ class DataVisualizationModule {
     const tdsStatus = this.getMetricStatus(tds, 'tds');
     const turbidityStatus = this.getMetricStatus(turbidity, 'turbidity');
 
-    if (phStatus === 'too_acidic' || phStatus === 'too_basic' || 
-        tdsStatus === 'poor' || turbidityStatus === 'poor') {
+    if (phStatus === 'too_acidic' || phStatus === 'too_basic' ||
+      tdsStatus === 'poor' || turbidityStatus === 'poor') {
       return 'critical';
     } else if (phStatus === 'acceptable' || tdsStatus === 'acceptable' || turbidityStatus === 'acceptable') {
       return 'warning';
@@ -523,7 +554,7 @@ class DataVisualizationModule {
         tds: this.getMetricStatus(latestData.tds || 0, 'tds'),
         turbidity: this.getMetricStatus(latestData.turbidity || 0, 'turbidity')
       },
-      trends: recentTrends.length > 0? {
+      trends: recentTrends.length > 0 ? {
         ph: this.calculateTrendDirection(recentTrends.map(d => d.ph || 0)),
         tds: this.calculateTrendDirection(recentTrends.map(d => d.tds || 0)),
         turbidity: this.calculateTrendDirection(recentTrends.map(d => d.turbidity || 0))

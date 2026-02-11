@@ -109,8 +109,8 @@ class AdminModule {
       return { success: false, error: 'Insufficient permissions' };
     }
 
-    await this.db.update(`/users/${userId}/devices/${deviceId}`, true);
-    await this.db.update(`/devices/${deviceId}/users/${userId}`, true);
+    await this.db.write(`/users/${userId}/devices/${deviceId}`, true);
+    await this.db.write(`/devices/${deviceId}/users/${userId}`, true);
 
     return { success: true };
   }

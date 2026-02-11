@@ -124,8 +124,8 @@ class DeviceManagementModule {
         return { success: false, error: 'Cannot access user' };
       }
 
-      await this.db.update(`/devices/${deviceId}/users/${userId}`, true);
-      await this.db.update(`/users/${userId}/devices/${deviceId}`, true);
+      await this.db.write(`/devices/${deviceId}/users/${userId}`, true);
+      await this.db.write(`/users/${userId}/devices/${deviceId}`, true);
       return { success: true };
     } catch (error) {
       return { success: false, error: error.message };
@@ -269,8 +269,8 @@ class DeviceManagementModule {
           continue;
         }
 
-        await this.db.update(`/devices/${deviceId}/users/${userId}`, true);
-        await this.db.update(`/users/${userId}/devices/${deviceId}`, true);
+        await this.db.write(`/devices/${deviceId}/users/${userId}`, true);
+        await this.db.write(`/users/${userId}/devices/${deviceId}`, true);
         results.push({ deviceId, success: true });
       } catch (error) {
         results.push({ deviceId, success: false, error: error.message });

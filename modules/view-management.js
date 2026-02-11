@@ -222,8 +222,6 @@ async function loadAdminUsersView() {
         tbody.innerHTML = `<tr><td colspan="5" class="text-center text-danger">Error: ${error.message}</td></tr>`;
     }
 }
-loadAdminUsersView();
-
 // Show create user modal
 function showCreateUserModal() {
     // Clear form
