@@ -147,28 +147,42 @@ async function loadAlerts() {
 function renderAlerts(alerts) {
     const alertsList = document.getElementById('alerts-list');
 
-    if (alerts.length === 0) {
-        alertsList.innerHTML = '<div class="alert alert-info">No alerts at this time</div>';
+    if (!alerts || alerts.length === 0) {
+        alertsList.innerHTML = `
+            <div class="text-center py-5">
+                <i class="fas fa-check-circle fa-3x text-success mb-3"></i>
+                <h5>No Active Alerts</h5>
+                <p class="text-muted">All devices are within normal operating ranges.</p>
+            </div>
+        `;
         return;
     }
 
-    alerts.sort((a, b) => b.timestamp - a.timestamp);
-
-    alertsList.innerHTML = alerts.map(alert => {
-        const alertClass = alert.severity === 'high' ? 'alert-high' :
-            alert.severity === 'medium' ? 'alert-medium' : 'alert-low';
-        const time = formatTimestamp(alert.timestamp);
-
-        return `
-            <div class="alert-item ${alertClass}">
-                <div class="alert-header">
-                    <span class="alert-title">${alert.deviceName} - ${alert.type.toUpperCase()}</span>
-                    <span class="alert-time">${time}</span>
+    alertsList.innerHTML = '';
+    alerts.forEach(alert => {
+        const type = alert.type || 'warning';
+        const card = document.createElement('div');
+        card.className = `alert alert-${type} d-flex align-items-center mb-3`;
+        card.role = 'alert';
+        card.innerHTML = `
+            <div class="me-3">
+                <i class="fas fa-${type === 'danger' ? 'exclamation-circle' : 'exclamation-triangle'} fa-lg"></i>
+            </div>
+            <div class="flex-grow-1">
+                <div class="d-flex justify-content-between">
+                    <strong>${alert.deviceName || 'Device'}</strong>
+                    <small class="text-muted">${alert.deviceId}</small>
                 </div>
-                <div class="alert-message">${alert.message}</div>
+                <div>${alert.message}</div>
+            </div>
+            <div class="ms-3">
+                <button class="btn btn-sm btn-outline-${type}" onclick="viewDeviceDetails('${alert.deviceId}')">
+                    Inspect
+                </button>
             </div>
         `;
-    }).join('');
+        alertsList.appendChild(card);
+    });
 }
 
 // Stub for loadAdminUsersView - to be implemented in admin.js
@@ -203,8 +217,11 @@ async function loadAdminUsersView() {
 
             for (const [userId, userData] of Object.entries(result.users)) {
                 const deviceCount = Object.keys(userData.devices || {}).length;
-                const status = userData.enabled !== false ? 'Active' : 'Disabled';
-                const statusClass = userData.enabled !== false ? 'success' : 'secondary';
+                const isEnabled = userData.enabled !== false;
+                const status = isEnabled ? 'Active' : 'Disabled';
+                const statusClass = isEnabled ? 'success' : 'secondary';
+                const toggleAction = isEnabled ? 'Disable' : 'Enable';
+                const toggleIcon = isEnabled ? 'fa-ban' : 'fa-check-circle';
 
                 const row = `
                     <tr>
@@ -213,9 +230,23 @@ async function loadAdminUsersView() {
                         <td><span class="badge bg-${statusClass}">${status}</span></td>
                         <td>${deviceCount}</td>
                         <td>
-                            <button class="btn btn-sm btn-primary" onclick="showUserDevicesModal('${userId}', '${userData.name}')">
-                                <i class="fas fa-cog"></i> Manage Devices
-                            </button>
+                            <div class="btn-group btn-group-sm">
+                                <button class="btn btn-outline-primary" onclick="viewUserProfile('${userId}')" title="View Profile">
+                                    <i class="fas fa-user"></i>
+                                </button>
+                                <button class="btn btn-outline-info" onclick="editUser('${userId}')" title="Edit Name">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                <button class="btn btn-outline-warning" onclick="toggleUserStatus('${userId}', ${isEnabled})" title="${toggleAction}">
+                                    <i class="fas ${toggleIcon}"></i>
+                                </button>
+                                <button class="btn btn-outline-success" onclick="showUserDevicesModal('${userId}', '${userData.name}')" title="Manage Devices">
+                                    <i class="fas fa-microchip"></i>
+                                </button>
+                                <button class="btn btn-outline-danger" onclick="deleteUser('${userId}')" title="Delete User">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
                         </td>
                     </tr>
                 `;
@@ -331,3 +362,253 @@ window.runAdminDiagnostics = async function () {
 };
 window.showCreateUserModal = showCreateUserModal;
 window.performCreateUser = performCreateUser;
+
+window.viewDeviceDetails = async function (deviceId) {
+    try {
+        const modal = new bootstrap.Modal(document.getElementById('deviceDetailModal'));
+        document.getElementById('detail-device-id').textContent = deviceId;
+        modal.show();
+
+        const result = await dataVizModule.getDeviceDashboard(deviceId);
+        if (result.success) {
+            const d = result.dashboard;
+
+            // Basic Info
+            document.getElementById('info-nickname').textContent = d.metadata?.details?.nickname || d.metadata?.nickname || '---';
+            document.getElementById('info-mac').textContent = d.metadata?.details?.mac || d.metadata?.mac || '---';
+            document.getElementById('info-interval').textContent = (d.metadata?.details?.interval || d.metadata?.interval || '---') + ' mins';
+
+            // Latest Data
+            if (d.latestData) {
+                document.getElementById('detail-ph-value').textContent = d.latestData.ph.toFixed(1);
+                document.getElementById('detail-tds-value').textContent = d.latestData.tds;
+                document.getElementById('detail-turbidity-value').textContent = d.latestData.turbidity.toFixed(1);
+
+                document.getElementById('detail-last-update').textContent = formatTimestamp(d.latestData.timestamp);
+
+                const statusClass = getStatusClass(d.status);
+                const badge = document.getElementById('detail-status-badge');
+                badge.className = `badge bg-${statusClass.split('-')[1]}`;
+                badge.textContent = d.status.toUpperCase();
+            }
+
+            // Controls
+            const toggleBtn = document.getElementById('detail-toggle-btn');
+            const isActive = d.control?.esp_send === true;
+            toggleBtn.className = isActive ? 'btn btn-danger' : 'btn btn-success';
+            toggleBtn.textContent = isActive ? 'Turn OFF Feed' : 'Turn ON Feed';
+            toggleBtn.onclick = () => window.toggleDeviceFromDetail(deviceId);
+        }
+    } catch (error) {
+        console.error('Failed to view device details:', error);
+        showNotification('Error loading device details', 'error');
+    }
+};
+
+window.toggleDeviceFromDetail = async function (deviceId) {
+    await toggleDevice(deviceId);
+    await window.viewDeviceDetails(deviceId); // Refresh modal
+};
+
+window.editDevice = async function (deviceId) {
+    try {
+        const result = await dataVizModule.getDeviceMetadata(deviceId);
+        if (result) {
+            document.getElementById('edit-device-id').value = deviceId;
+            document.getElementById('edit-display-id').value = deviceId;
+            document.getElementById('edit-nickname').value = result.details?.nickname || result.nickname || '';
+            document.getElementById('edit-interval').value = result.details?.interval || result.interval || 2;
+
+            const modal = new bootstrap.Modal(document.getElementById('editDeviceModal'));
+            modal.show();
+        }
+    } catch (error) {
+        console.error('Failed to open edit modal:', error);
+    }
+};
+
+window.performUpdateDevice = async function () {
+    const deviceId = document.getElementById('edit-device-id').value;
+    const nickname = document.getElementById('edit-nickname').value;
+    const interval = parseInt(document.getElementById('edit-interval').value);
+
+    try {
+        showNotification('Updating device...', 'info');
+        await firebase.database().ref(`/devices/${deviceId}/details`).update({
+            nickname,
+            interval
+        });
+
+        bootstrap.Modal.getInstance(document.getElementById('editDeviceModal')).hide();
+        showNotification('Device updated successfully', 'success');
+        await refreshData();
+    } catch (error) {
+        console.error('Failed to update device:', error);
+        showNotification('Update failed: ' + error.message, 'error');
+    }
+};
+
+window.viewUserProfile = async function (userId) {
+    try {
+        const result = await firebase.database().ref(`/users/${userId}`).once('value');
+        if (result.exists()) {
+            const user = result.val();
+            document.getElementById('profile-user-name').textContent = user.name || '---';
+            document.getElementById('profile-user-email').textContent = user.email || '---';
+            document.getElementById('profile-user-role').textContent = (user.role || 'user').toUpperCase();
+            document.getElementById('profile-devices-count').textContent = Object.keys(user.devices || {}).length;
+
+            const statusLabel = document.getElementById('profile-status');
+            const isEnabled = user.enabled !== false;
+            statusLabel.textContent = isEnabled ? 'Enabled' : 'Disabled';
+            statusLabel.className = isEnabled ? 'mb-0 text-success' : 'mb-0 text-danger';
+
+            const modal = new bootstrap.Modal(document.getElementById('userProfileModal'));
+            modal.show();
+        }
+    } catch (error) {
+        console.error('Failed to view user profile:', error);
+    }
+};
+
+window.editUser = async function (userId) {
+    try {
+        const result = await firebase.database().ref(`/users/${userId}`).once('value');
+        if (result.exists()) {
+            const user = result.val();
+            document.getElementById('edit-user-id').value = userId;
+            document.getElementById('edit-user-name').value = user.name || '';
+            document.getElementById('edit-user-email').value = user.email || '';
+
+            const modal = new bootstrap.Modal(document.getElementById('editUserModal'));
+            modal.show();
+        }
+    } catch (error) {
+        console.error('Failed to open edit user modal:', error);
+    }
+};
+
+window.performUpdateUser = async function () {
+    const userId = document.getElementById('edit-user-id').value;
+    const name = document.getElementById('edit-user-name').value;
+
+    try {
+        showNotification('Updating user...', 'info');
+        await adminModule.updateUser(userId, { name });
+
+        bootstrap.Modal.getInstance(document.getElementById('editUserModal')).hide();
+        showNotification('User updated successfully', 'success');
+        await loadAdminUsersView();
+    } catch (error) {
+        console.error('Failed to update user:', error);
+        showNotification('Update failed: ' + error.message, 'error');
+    }
+};
+
+window.toggleUserStatus = async function (userId, currentlyEnabled) {
+    const action = currentlyEnabled ? 'disable' : 'enable';
+    if (!confirm(`Are you sure you want to ${action} this user?`)) return;
+
+    try {
+        showNotification(`${currentlyEnabled ? 'Disabling' : 'Enabling'} user...`, 'info');
+        if (currentlyEnabled) {
+            await adminModule.disableUser(userId);
+        } else {
+            await adminModule.enableUser(userId);
+        }
+        showNotification(`User ${currentlyEnabled ? 'disabled' : 'enabled'} successfully`, 'success');
+        await loadAdminUsersView();
+    } catch (error) {
+        console.error(`Failed to ${action} user:`, error);
+        showNotification(`Failed to ${action} user`, 'error');
+    }
+};
+
+window.deleteUser = async function (userId) {
+    if (!confirm('CRITICAL: Are you sure you want to PERMANENTLY delete this user? This will also unassign all their devices.')) return;
+
+    try {
+        showNotification('Deleting user...', 'info');
+        await adminModule.removeUser(userId);
+        showNotification('User deleted permanentely', 'success');
+        await loadAdminUsersView();
+    } catch (error) {
+        console.error('Failed to delete user:', error);
+        showNotification('Delete failed: ' + error.message, 'error');
+    }
+};
+
+window.showUserDevicesModal = async function (userId, userName) {
+    try {
+        document.getElementById('man-user-id').value = userId;
+        document.getElementById('man-user-name').textContent = userName;
+
+        const listContainer = document.getElementById('user-devices-checkbox-list');
+        listContainer.innerHTML = '<div class="p-3 text-center text-muted">Loading available devices...</div>';
+
+        const modal = new bootstrap.Modal(document.getElementById('userDevicesModal'));
+        modal.show();
+
+        // 1. Get all devices managed by this admin
+        const overview = await dataVizModule.getAllDevicesOverview();
+        // 2. Get devices already assigned to this user
+        const userSnap = await firebase.database().ref(`/users/${userId}/devices`).once('value');
+        const assignedDevices = userSnap.exists() ? Object.keys(userSnap.val()) : [];
+
+        if (overview.success && overview.overview.deviceSummaries.length > 0) {
+            listContainer.innerHTML = '';
+            overview.overview.deviceSummaries.forEach(device => {
+                const isAssigned = assignedDevices.includes(device.deviceId);
+                const item = document.createElement('div');
+                item.className = 'list-group-item';
+                item.innerHTML = `
+                    <div class="form-check">
+                        <input class="form-check-input device-assign-check" type="checkbox" value="${device.deviceId}" id="check-${device.deviceId}" ${isAssigned ? 'checked' : ''}>
+                        <label class="form-check-label w-100" for="check-${device.deviceId}">
+                            <div class="d-flex justify-content-between">
+                                <strong>${device.name}</strong>
+                                <code class="small">${device.deviceId}</code>
+                            </div>
+                        </label>
+                    </div>
+                `;
+                listContainer.appendChild(item);
+            });
+        } else {
+            listContainer.innerHTML = '<div class="p-3 text-center text-warning">No devices available for assignment.</div>';
+        }
+    } catch (error) {
+        console.error('Failed to open manage devices modal:', error);
+    }
+};
+
+window.saveUserDeviceAssignments = async function () {
+    const userId = document.getElementById('man-user-id').value;
+    const checkboxes = document.querySelectorAll('.device-assign-check');
+
+    try {
+        showNotification('Saving assignments...', 'info');
+
+        for (const cb of checkboxes) {
+            const deviceId = cb.value;
+            const shouldBeAssigned = cb.checked;
+
+            // We use the AdminModule or SuperAdminModule logic for assignment
+            // For now, minimal implementation using direct DB access (since AdminModule assignment logic might be in superadmin.js)
+            if (shouldBeAssigned) {
+                await firebase.database().ref(`/users/${userId}/devices/${deviceId}`).set(true);
+                await firebase.database().ref(`/devices/${deviceId}/users/${userId}`).set(true);
+            } else {
+                await firebase.database().ref(`/users/${userId}/devices/${deviceId}`).remove();
+                await firebase.database().ref(`/devices/${deviceId}/users/${userId}`).remove();
+            }
+        }
+
+        bootstrap.Modal.getInstance(document.getElementById('userDevicesModal')).hide();
+        showNotification('Assignments saved successfully', 'success');
+        await loadAdminUsersView();
+    } catch (error) {
+        console.error('Failed to save assignments:', error);
+        showNotification('Save failed', 'error');
+    }
+};

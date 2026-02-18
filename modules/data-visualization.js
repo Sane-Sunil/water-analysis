@@ -176,7 +176,7 @@ class DataVisualizationModule {
 
           const summary = {
             deviceId,
-            name: deviceMetadata?.nickname || deviceId,
+            name: deviceMetadata?.details?.nickname || deviceMetadata?.nickname || deviceId,
             isActive: controlData?.esp_send === true,
             status: latestData ? this.getOverallStatus(latestData) : 'unknown',
             lastUpdate: latestData?.timestamp || 0,
@@ -209,6 +209,62 @@ class DataVisualizationModule {
     } catch (error) {
       return { success: false, error: error.message };
     }
+  }
+
+  // Thresholds for water quality
+  static THRESHOLDS = {
+    ph: { min: 6.5, max: 8.5 },
+    tds: { max: 500 },
+    turbidity: { max: 5 }
+  };
+
+  async getDeviceDashboard(deviceId) {
+    try {
+      const latestData = await this.getLatestSensorData(deviceId);
+      const controlData = await this.getControlData(deviceId);
+      const metadata = await this.getDeviceMetadata(deviceId);
+
+      const alerts = this.getDeviceAlerts(latestData);
+
+      return {
+        success: true,
+        dashboard: {
+          deviceId,
+          metadata,
+          latestData,
+          control: controlData,
+          alerts,
+          status: latestData ? this.getOverallStatus(latestData) : 'unknown'
+        }
+      };
+    } catch (error) {
+      console.error(`Error getting dashboard for ${deviceId}:`, error);
+      return { success: false, error: error.message };
+    }
+  }
+
+  getDeviceAlerts(latestData) {
+    if (!latestData) return [];
+    const alerts = [];
+
+    // pH Alert
+    if (latestData.ph < DataVisualizationModule.THRESHOLDS.ph.min) {
+      alerts.push({ type: 'danger', message: `Low pH level: ${latestData.ph.toFixed(1)}` });
+    } else if (latestData.ph > DataVisualizationModule.THRESHOLDS.ph.max) {
+      alerts.push({ type: 'danger', message: `High pH level: ${latestData.ph.toFixed(1)}` });
+    }
+
+    // TDS Alert
+    if (latestData.tds > DataVisualizationModule.THRESHOLDS.tds.max) {
+      alerts.push({ type: 'warning', message: `High TDS: ${latestData.tds} ppm` });
+    }
+
+    // Turbidity Alert
+    if (latestData.turbidity > DataVisualizationModule.THRESHOLDS.turbidity.max) {
+      alerts.push({ type: 'warning', message: `High Turbidity: ${latestData.turbidity} NTU` });
+    }
+
+    return alerts;
   }
 
   async getLatestSensorData(deviceId) {
