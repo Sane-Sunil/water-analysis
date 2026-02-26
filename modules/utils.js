@@ -1,7 +1,39 @@
+// Utility Functions
+
+// ─── Toast Notification ──────────────────────────────────────────────────────
+// Creates a Bootstrap toast container on first call, then shows a message.
 function showNotification(message, type = 'info') {
-    alert(message); // or your toast implementation
+    let container = document.getElementById('toast-container');
+    if (!container) {
+        container = document.createElement('div');
+        container.id = 'toast-container';
+        container.className = 'toast-container position-fixed bottom-0 end-0 p-3';
+        container.style.zIndex = '1100';
+        document.body.appendChild(container);
+    }
+
+    const bgMap = { success: 'bg-success', error: 'bg-danger', warning: 'bg-warning', info: 'bg-info' };
+    const bg = bgMap[type] || 'bg-secondary';
+
+    const toastEl = document.createElement('div');
+    toastEl.className = `toast align-items-center text-white ${bg} border-0`;
+    toastEl.setAttribute('role', 'alert');
+    toastEl.setAttribute('aria-live', 'assertive');
+    toastEl.setAttribute('aria-atomic', 'true');
+    toastEl.innerHTML = `
+        <div class="d-flex">
+            <div class="toast-body">${message}</div>
+            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+        </div>`;
+    container.appendChild(toastEl);
+
+    const toast = new bootstrap.Toast(toastEl, { delay: 3500 });
+    toast.show();
+
+    toastEl.addEventListener('hidden.bs.toast', () => toastEl.remove());
 }
 
+// ─── Refresh ──────────────────────────────────────────────────────────────────
 async function refreshData() {
     const button = event.target.closest('button');
     const originalHTML = button.innerHTML;
@@ -9,21 +41,20 @@ async function refreshData() {
     button.disabled = true;
 
     try {
-        // Reload current view data
         if (typeof loadViewData === 'function') {
             await loadViewData(window.currentView || 'dashboard');
         }
+    } catch (error) {
+        console.error('Failed to refresh data:', error);
+    } finally {
         setTimeout(() => {
             button.innerHTML = originalHTML;
             button.disabled = false;
-        }, 1000);
-    } catch (error) {
-        button.innerHTML = originalHTML;
-        button.disabled = false;
-        console.error('Failed to refresh data:', error);
+        }, 800);
     }
 }
 
+// ─── Device Toggle ────────────────────────────────────────────────────────────
 async function toggleDevice(deviceId) {
     if (!espControlModule) {
         showNotification('ESP Control Module not loaded', 'error');
@@ -31,12 +62,10 @@ async function toggleDevice(deviceId) {
     }
 
     try {
-        showNotification(`Toggling device ${deviceId}...`, 'info');
         const result = await espControlModule.toggleDevice(deviceId);
-
         if (result.success) {
             showNotification('Device toggled successfully', 'success');
-            await refreshData();
+            await loadViewData(window.currentView || 'dashboard');
         } else {
             showNotification('Failed to toggle device: ' + result.error, 'error');
         }
@@ -46,23 +75,7 @@ async function toggleDevice(deviceId) {
     }
 }
 
-// function editDevice(deviceId) {
-//     // Implementation for editing device
-//     console.log(`Edit device ${deviceId}`);
-// }
-
-function saveDeviceChanges() {
-    // Implementation for saving device changes
-    console.log('Save device changes');
-}
-
-// Missing viewDeviceDetails function
-function viewDeviceDetails(deviceId) {
-    console.log('View device details:', deviceId);
-    // TODO: Implement device details modal
-    alert(`Device details for ${deviceId} - Feature coming soon!`);
-}
-
+// ─── Status / Timestamp helpers (for non-module scripts) ─────────────────────
 function getStatusClass(status) {
     switch (status) {
         case 'healthy':
@@ -81,24 +94,17 @@ function getStatusClass(status) {
 
 function formatTimestamp(timestamp) {
     if (!timestamp) return 'Never';
-
     const date = new Date(timestamp);
-    const now = new Date();
-    const diffMs = now - date;
-    const diffMins = Math.floor(diffMs / 60000);
-
+    const diffMins = Math.floor((Date.now() - date) / 60000);
     if (diffMins < 1) return 'Just now';
     if (diffMins < 60) return `${diffMins}m ago`;
     if (diffMins < 1440) return `${Math.floor(diffMins / 60)}h ago`;
     return `${Math.floor(diffMins / 1440)}d ago`;
 }
 
-// Export all functions to window for global access
+// ─── Window Exports ───────────────────────────────────────────────────────────
 window.showNotification = showNotification;
 window.refreshData = refreshData;
 window.toggleDevice = toggleDevice;
-window.editDevice = editDevice;
-window.saveDeviceChanges = saveDeviceChanges;
-window.viewDeviceDetails = viewDeviceDetails;
 window.getStatusClass = getStatusClass;
 window.formatTimestamp = formatTimestamp;

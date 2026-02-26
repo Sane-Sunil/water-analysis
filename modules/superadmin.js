@@ -186,7 +186,7 @@ export async function loadSuperAdminStats() {
         document.getElementById('total-admins').textContent = adminCount;
         document.getElementById('active-admins').textContent = activeAdmins;
         document.getElementById('total-users').textContent = userCount;
-        document.getElementById('total-devices').textContent = deviceCount;
+        document.getElementById('sa-total-devices').textContent = deviceCount;
     } catch (error) {
         console.error('Failed to load stats:', error);
     }
@@ -357,7 +357,7 @@ export async function createNewAdmin() {
             email: email,
             role: 'admin',
             createdAt: firebase.database.ServerValue.TIMESTAMP,
-            devices: []
+            devices: {}
         });
 
         // Log activity

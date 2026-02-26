@@ -4,7 +4,7 @@
 // Global variables
 let firebaseCore;
 let authModule;
-export let dataVizModule;
+let dataVizModule;
 let deviceModule;
 let permissionModule;
 let superadminModule;
@@ -42,17 +42,7 @@ import {
 
 // Functions from view-management.js are loaded as window globals
 
-import {
-    initializeCharts,
-    initializeAnalyticsCharts,
-    loadChartData,
-    updateTrendsChart,
-    updateStatusChart,
-    loadAnalyticsData,
-    updateAnalyticsCharts
-} from './modules/charts.js';
-
-// Functions from utils.js and view-management.js are loaded as window globals
+// Chart functions are loaded from charts.js as window globals
 
 import {
     loadSuperAdminData,
@@ -204,59 +194,41 @@ async function handleAuthStateChange(user) {
 
     if (user) {
         showDashboard();
-        loadUserData().then(() => {
-            // Log user info for debugging after role is determined
-            getUserRole().then(role => {
-                console.log('=== USER INFO ===');
-                console.log('User UID:', user.uid);
-                console.log('Email:', user.email);
-                console.log('Display Name:', user.displayName);
-                console.log('Role:', role);
-                console.log('Sync Role in AuthModule:', authModule.getUserRole());
-                console.log('================');
-            });
-        });
+        loadUserData();
+        startAutoRefresh();
     } else {
+        stopAutoRefresh();
         showAuth();
     }
 }
 
-// The order in which code can be pasted from modules if i like to do so is given below
 
-// Authentication functions
-
-// Dashboard functions
-
-// View management
-
-// Device management
-
-// Charts initialization
-
-// Utility functions
-
-// function showAddDeviceModal() {
-//     // Implementation for adding new device
-//     console.log('Show add device modal');
-// }
-
-
-// SuperAdmin Functions
 
 
 // Auto-refresh functionality
 let autoRefreshInterval;
 function startAutoRefresh() {
+    // Clear any existing interval first
+    if (autoRefreshInterval) {
+        clearInterval(autoRefreshInterval);
+    }
+    
     autoRefreshInterval = setInterval(() => {
-        if (document.getElementById('dashboard-view').style.display !== 'none') {
+        const currentView = window.currentView;
+        
+        if (currentView === 'dashboard') {
             loadDashboardData();
+        } else if (currentView === 'analytics') {
+            // Just load data without recreating charts (smooth update)
+            window.loadAnalyticsData();
         }
-    }, 30000); // Refresh every 30 seconds
+    }, 5000); // Refresh every 5 seconds for smooth time flow
 }
 
 function stopAutoRefresh() {
     if (autoRefreshInterval) {
         clearInterval(autoRefreshInterval);
+        autoRefreshInterval = null;
     }
 }
 
@@ -423,24 +395,10 @@ window.viewAdmin = viewAdmin;
 window.viewUser = viewUser;
 window.assignUserToAdmin = assignUserToAdmin;
 
-/* Admin Dashboard Functions */
-
-
-// Export Admin Functions
-// window.loadAdminUsersView = loadAdminUsersView;
-// window.showCreateUserModal = showCreateUserModal;
-// window.performCreateUser = performCreateUser;
-// window.performToggleUserStatus = performToggleUserStatus;
-// window.performDeleteUser = performDeleteUser;
-// window.performEditUserPrompt = performEditUserPrompt;
 window.viewUser = viewUser;
 window.assignUserToAdminFromTable = assignUserToAdminFromTable;
 window.performUserAssignment = performUserAssignment;
 
-// user-device-management functions are loaded from regular script with their own window exports
-
-/* User Device Management */
-
-
-/* Device Management */
-// Device management functions are now loaded via window from device-management.js
+// Auto-refresh and device management are wired via window globals from their respective modules.
+window.startAutoRefresh = startAutoRefresh;
+window.stopAutoRefresh = stopAutoRefresh;

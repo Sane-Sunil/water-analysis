@@ -1,6 +1,6 @@
 // Redundant import removed to prevent circular dependency
 // import { dataVizModule } from '../app.js';
-import { initializeCharts, loadChartData } from './charts.js';
+// Chart functions are available via window (loaded from charts.js)
 
 // Helper to get current user from Firebase
 function getCurrentUser() {
@@ -73,10 +73,10 @@ export async function loadDashboardData() {
         }
 
         // Initialize charts
-        initializeCharts();
+        window.initializeCharts();
 
         // Load recent data for charts
-        await loadChartData();
+        await window.loadChartData();
 
     } catch (error) {
         console.error('Failed to load dashboard data:', error);

@@ -534,25 +534,35 @@ async function performAddDevice() {
   }
 }
 
-function editDevice(deviceId){
-  const database = firebase.database();
-  const nickname = document.getElementById("nickname_input").value;
-  const interval = document.getElementById("interval_input").value;
+async function editDevice(deviceId) {
+  const deviceIdToUse = deviceId || document.getElementById('edit-device-id')?.value;
+  const nickname = document.getElementById('edit-nickname').value.trim();
+  const interval = parseInt(document.getElementById('edit-interval').value);
 
-  if (!deviceId) {
-      alert("Device ID is required");
-      return;
+  if (!deviceIdToUse) {
+    showNotification('Device ID is required', 'error');
+    return;
   }
 
-  firebase.database().ref("devices/" + deviceId + "/details/").update({
-      nickname: nickname,
-  });
+  try {
+    await firebase.database().ref(`devices/${deviceIdToUse}/details`).update({ nickname });
+    await firebase.database().ref(`devices/${deviceIdToUse}/control`).update({ interval });
 
-  firebase.database().ref("devices/" + deviceId + "/control/").update({
-      interval: interval,
-  });
+    // Close modal
+    const modalEl = document.getElementById('editDeviceModal');
+    const modal = bootstrap.Modal.getInstance(modalEl);
+    if (modal) modal.hide();
 
-  alert("Device updated successfully!");
+    showNotification('Device updated successfully', 'success');
+
+    // Refresh device table if visible
+    if (typeof loadViewData === 'function') {
+      await loadViewData(window.currentView || 'devices');
+    }
+  } catch (error) {
+    console.error('Failed to update device:', error);
+    showNotification('Update failed: ' + error.message, 'error');
+  }
 }
 
 window.DeviceManagementModule = DeviceManagementModule;

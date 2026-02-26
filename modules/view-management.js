@@ -61,6 +61,9 @@ async function loadViewData(viewName) {
         case 'admin-users':
             await loadAdminUsersView();
             break;
+        case 'settings':
+            await loadSettings();
+            break;
     }
 }
 
@@ -99,8 +102,7 @@ function createDeviceTableRow(device) {
                     <button class="btn btn-outline-primary" onclick="viewDeviceDetails('${device.deviceId}')">
                         <i class="fas fa-eye"></i>
                     </button>
-                    <button class="btn btn-outline-secondary"
-        onclick="new bootstrap.Modal(document.getElementById('editDeviceModal')).show()">
+                    <button class="btn btn-outline-secondary" onclick="showEditDeviceModal('${device.deviceId}')">
                         <i class="fas fa-edit"></i>
                     </button>
                 </div>
@@ -110,9 +112,18 @@ function createDeviceTableRow(device) {
 }
 
 async function loadAnalyticsCharts() {
+    // Clear history for fresh start
+    analyticsHistory.labels = [];
+    analyticsHistory.phData = [];
+    analyticsHistory.tdsData = [];
+    analyticsHistory.turbidityData = [];
+    
     // Initialize analytics charts
-    initializeAnalyticsCharts();
-    await loadAnalyticsData();
+    window.initializeAnalyticsCharts(true);
+    
+    // Small delay then load initial data
+    await new Promise(resolve => setTimeout(resolve, 200));
+    await window.loadAnalyticsData();
 }
 
 async function loadAlerts() {
@@ -146,6 +157,17 @@ async function loadAlerts() {
 
 function renderAlerts(alerts) {
     const alertsList = document.getElementById('alerts-list');
+
+    // Update notification badge
+    const badge = document.getElementById('notification-badge');
+    if (badge) {
+        if (alerts && alerts.length > 0) {
+            badge.textContent = alerts.length;
+            badge.style.display = '';
+        } else {
+            badge.style.display = 'none';
+        }
+    }
 
     if (!alerts || alerts.length === 0) {
         alertsList.innerHTML = `
@@ -328,6 +350,59 @@ async function performCreateUser() {
 window.showView = showView;
 window.loadViewData = loadViewData;
 window.loadAdminUsersView = loadAdminUsersView;
+
+// ─── Settings ────────────────────────────────────────────────────────────────
+async function loadSettings() {
+    const uid = firebase.auth().currentUser?.uid;
+    if (!uid) return;
+    try {
+        const snap = await firebase.database().ref(`/settings/${uid}`).once('value');
+        if (snap.exists()) {
+            const s = snap.val();
+            const setVal = (id, val) => { const el = document.getElementById(id); if (el) { el.tagName === 'INPUT' && el.type === 'checkbox' ? (el.checked = val) : (el.value = val); } };
+            setVal('setting-ph-min', s.phMin ?? 6.5);
+            setVal('setting-ph-max', s.phMax ?? 8.5);
+            setVal('setting-tds-max', s.tdsMax ?? 1000);
+            setVal('setting-turbidity-max', s.turbidityMax ?? 5.0);
+            setVal('email-notifications', s.emailNotifications ?? true);
+            setVal('sms-notifications', s.smsNotifications ?? false);
+            setVal('alert-thresholds', s.alertThresholds ?? true);
+        }
+    } catch (e) {
+        console.error('Failed to load settings:', e);
+    }
+}
+
+async function saveSettings() {
+    const uid = firebase.auth().currentUser?.uid;
+    if (!uid) { showNotification('Not signed in', 'error'); return; }
+
+    const getNum = (id) => parseFloat(document.getElementById(id)?.value) || 0;
+    const getChk = (id) => document.getElementById(id)?.checked ?? false;
+
+    const settings = {
+        phMin: getNum('setting-ph-min'),
+        phMax: getNum('setting-ph-max'),
+        tdsMax: getNum('setting-tds-max'),
+        turbidityMax: getNum('setting-turbidity-max'),
+        emailNotifications: getChk('email-notifications'),
+        smsNotifications: getChk('sms-notifications'),
+        alertThresholds: getChk('alert-thresholds'),
+        updatedAt: firebase.database.ServerValue.TIMESTAMP
+    };
+
+    try {
+        await firebase.database().ref(`/settings/${uid}`).set(settings);
+        showNotification('Settings saved successfully', 'success');
+    } catch (e) {
+        console.error('Failed to save settings:', e);
+        showNotification('Failed to save settings: ' + e.message, 'error');
+    }
+}
+
+window.saveSettings = saveSettings;
+window.loadSettings = loadSettings;
+
 window.runAdminDiagnostics = async function () {
     console.log('--- ADMIN DIAGNOSTICS ---');
     const uid = firebase.auth().currentUser?.uid;
@@ -410,22 +485,43 @@ window.toggleDeviceFromDetail = async function (deviceId) {
     await window.viewDeviceDetails(deviceId); // Refresh modal
 };
 
-// window.editDevice = async function (deviceId) {
-//     try {
-//         const result = await dataVizModule.getDeviceMetadata(deviceId);
-//         if (result) {
-//             document.getElementById('edit-device-id').value = deviceId;
-//             document.getElementById('edit-display-id').value = deviceId;
-//             document.getElementById('edit-nickname').value = result.details?.nickname || result.nickname || '';
-//             document.getElementById('edit-interval').value = result.details?.interval || result.interval || 2;
+window.showEditDeviceModal = async function (deviceId) {
+    try {
+        const snap = await firebase.database().ref(`/devices/${deviceId}`).once('value');
+        if (snap.exists()) {
+            const data = snap.val();
+            document.getElementById('edit-device-id').value = deviceId;
+            document.getElementById('edit-display-id').value = deviceId;
+            document.getElementById('edit-nickname').value = data.details?.nickname || '';
+            document.getElementById('edit-interval').value = data.control?.interval || 2;
+        }
+        const modal = new bootstrap.Modal(document.getElementById('editDeviceModal'));
+        modal.show();
+    } catch (error) {
+        console.error('Failed to open edit modal:', error);
+        showNotification('Error loading device details', 'error');
+    }
+};
 
-//             const modal = new bootstrap.Modal(document.getElementById('editDeviceModal'));
-//             modal.show();
-//         }
-//     } catch (error) {
-//         console.error('Failed to open edit modal:', error);
-//     }
-// };
+window.performEditDevice = async function () {
+    const deviceId = document.getElementById('edit-device-id').value;
+    const nickname = document.getElementById('edit-nickname').value.trim();
+    const interval = parseInt(document.getElementById('edit-interval').value);
+
+    if (!deviceId) return;
+
+    try {
+        await firebase.database().ref(`/devices/${deviceId}/details`).update({ nickname });
+        await firebase.database().ref(`/devices/${deviceId}/control`).update({ interval });
+
+        bootstrap.Modal.getInstance(document.getElementById('editDeviceModal')).hide();
+        showNotification('Device updated successfully', 'success');
+        await loadDevicesTable();
+    } catch (error) {
+        console.error('Failed to update device:', error);
+        showNotification('Update failed: ' + error.message, 'error');
+    }
+};
 
 window.viewUserProfile = async function (userId) {
     try {

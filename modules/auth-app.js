@@ -87,7 +87,7 @@ export async function register() {
             email: email,
             role: 'user',
             createdAt: firebase.database.ServerValue.TIMESTAMP,
-            devices: []
+            devices: {}
         });
 
         hideAuthError();
@@ -97,11 +97,15 @@ export async function register() {
 }
 
 export function logout() {
+    // Stop auto-refresh before signing out
+    if (typeof window.stopAutoRefresh === 'function') {
+        window.stopAutoRefresh();
+    }
     firebase.auth().signOut()
         .then(() => {
             // Reset UI state
             document.getElementById('superadmin-nav').style.display = 'none';
-            window.showView('dashboard'); // Reset to default view
+            document.getElementById('admin-users-nav').style.display = 'none';
             document.getElementById('user-name').textContent = 'User Name';
             document.getElementById('user-role').textContent = 'User';
             // currentUser will be updated via onAuthStateChanged in app.js
