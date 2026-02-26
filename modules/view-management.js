@@ -1,4 +1,3 @@
-
 function showView(viewName) {
     // Hide all views
     document.querySelectorAll('.view-content').forEach(view => {
@@ -100,7 +99,8 @@ function createDeviceTableRow(device) {
                     <button class="btn btn-outline-primary" onclick="viewDeviceDetails('${device.deviceId}')">
                         <i class="fas fa-eye"></i>
                     </button>
-                    <button class="btn btn-outline-secondary" onclick="editDevice('${device.deviceId}')">
+                    <button class="btn btn-outline-secondary"
+        onclick="new bootstrap.Modal(document.getElementById('editDeviceModal')).show()">
                         <i class="fas fa-edit"></i>
                     </button>
                 </div>
@@ -410,43 +410,22 @@ window.toggleDeviceFromDetail = async function (deviceId) {
     await window.viewDeviceDetails(deviceId); // Refresh modal
 };
 
-window.editDevice = async function (deviceId) {
-    try {
-        const result = await dataVizModule.getDeviceMetadata(deviceId);
-        if (result) {
-            document.getElementById('edit-device-id').value = deviceId;
-            document.getElementById('edit-display-id').value = deviceId;
-            document.getElementById('edit-nickname').value = result.details?.nickname || result.nickname || '';
-            document.getElementById('edit-interval').value = result.details?.interval || result.interval || 2;
+// window.editDevice = async function (deviceId) {
+//     try {
+//         const result = await dataVizModule.getDeviceMetadata(deviceId);
+//         if (result) {
+//             document.getElementById('edit-device-id').value = deviceId;
+//             document.getElementById('edit-display-id').value = deviceId;
+//             document.getElementById('edit-nickname').value = result.details?.nickname || result.nickname || '';
+//             document.getElementById('edit-interval').value = result.details?.interval || result.interval || 2;
 
-            const modal = new bootstrap.Modal(document.getElementById('editDeviceModal'));
-            modal.show();
-        }
-    } catch (error) {
-        console.error('Failed to open edit modal:', error);
-    }
-};
-
-window.performUpdateDevice = async function () {
-    const deviceId = document.getElementById('edit-device-id').value;
-    const nickname = document.getElementById('edit-nickname').value;
-    const interval = parseInt(document.getElementById('edit-interval').value);
-
-    try {
-        showNotification('Updating device...', 'info');
-        await firebase.database().ref(`/devices/${deviceId}/details`).update({
-            nickname,
-            interval
-        });
-
-        bootstrap.Modal.getInstance(document.getElementById('editDeviceModal')).hide();
-        showNotification('Device updated successfully', 'success');
-        await refreshData();
-    } catch (error) {
-        console.error('Failed to update device:', error);
-        showNotification('Update failed: ' + error.message, 'error');
-    }
-};
+//             const modal = new bootstrap.Modal(document.getElementById('editDeviceModal'));
+//             modal.show();
+//         }
+//     } catch (error) {
+//         console.error('Failed to open edit modal:', error);
+//     }
+// };
 
 window.viewUserProfile = async function (userId) {
     try {

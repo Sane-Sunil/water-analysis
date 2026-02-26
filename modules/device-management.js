@@ -6,6 +6,8 @@
 // - /users - user device assignments
 // - /admins - admin user relationships
 
+let firebaseConfig;
+
 class DeviceManagementModule {
   constructor(firebaseCore, authModule, permissionModule) {
     this.db = firebaseCore;
@@ -532,7 +534,29 @@ async function performAddDevice() {
   }
 }
 
+function editDevice(deviceId){
+  const database = firebase.database();
+  const nickname = document.getElementById("nickname_input").value;
+  const interval = document.getElementById("interval_input").value;
+
+  if (!deviceId) {
+      alert("Device ID is required");
+      return;
+  }
+
+  firebase.database().ref("devices/" + deviceId + "/details/").update({
+      nickname: nickname,
+  });
+
+  firebase.database().ref("devices/" + deviceId + "/control/").update({
+      interval: interval,
+  });
+
+  alert("Device updated successfully!");
+}
+
 window.DeviceManagementModule = DeviceManagementModule;
 window.showAddDeviceModal = showAddDeviceModal;
 window.showAddDeviceForCurrentUser = showAddDeviceForCurrentUser;
 window.performAddDevice = performAddDevice;
+window.editDevice = editDevice;

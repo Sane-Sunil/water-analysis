@@ -1,51 +1,171 @@
 {
-  "superadmin": {
-    "name": "sadmin",
-    "email": "jakejejakeje@gmail.com",
-    "createdAt": 1738046266000,
-    "lastActive": 1738046266000
-  },
   "admins": {
     "admin_001": {
-      "name": "Admin One",
+      "activity": {
+        "-Ojy3TtMHDIHfC5j3z5X": {
+          "action": "Admin disabled",
+          "details": "Admin status changed to disabled",
+          "performedBy": "VvN8curm8DeHAvailbeziB88gM53",
+          "timestamp": 1769494147076,
+          "type": "status_changed"
+        },
+        "-Ojy3UvlNr9f2URY1cyN": {
+          "action": "Admin enabled",
+          "details": "Admin status changed to active",
+          "performedBy": "VvN8curm8DeHAvailbeziB88gM53",
+          "timestamp": 1769494151326,
+          "type": "status_changed"
+        },
+        "-OmJK-gzbwRAQtIZ8AFw": {
+          "action": "Admin disabled",
+          "details": "Admin status changed to disabled",
+          "performedBy": "VvN8curm8DeHAvailbeziB88gM53",
+          "timestamp": 1772015061885,
+          "type": "status_changed"
+        },
+        "-OmJK0RqSjwcz2xbTQ-M": {
+          "action": "Admin enabled",
+          "details": "Admin status changed to active",
+          "performedBy": "VvN8curm8DeHAvailbeziB88gM53",
+          "timestamp": 1772015064947,
+          "type": "status_changed"
+        },
+        "-OmJK2ku7gG4FGkqVcfy": {
+          "action": "User d assigned",
+          "details": "User d (ID: 3cIJcSQLvFV2nq5q6zM67gn1rHT2) assigned to this admin from users table.",
+          "performedBy": "VvN8curm8DeHAvailbeziB88gM53",
+          "timestamp": 1772015074424,
+          "type": "user_assigned"
+        }
+      },
+      "createdAt": 1738046266000,
       "email": "admin1@example.com",
       "enabled": true,
-      "createdAt": 1738046266000,
+      "name": "Admin One",
       "users": {
+        "3cIJcSQLvFV2nq5q6zM67gn1rHT2": true,
         "user_001": true
       }
-    }
-  },
-  "users": {
-    "user_001": {
-      "name": "User One",
-      "email": "user1@example.com",
-      "role": "user",
-      "createdAt": 1738046266000,
-      "devices": {
-        "ESP_7A3F2C91": true
+    },
+    "ysc3UqIV6Oe4uATUrLv9AvU42gn2": {
+      "activity": {
+        "-Ol9wBfzUpR7ko5pOQdD": {
+          "action": "Admin account created/restored",
+          "details": "Admin sdsd was created or restored",
+          "performedBy": "VvN8curm8DeHAvailbeziB88gM53",
+          "timestamp": 1770783820599,
+          "type": "admin_created"
+        }
+      },
+      "createdAt": 1770783820489,
+      "email": "s@s.com",
+      "enabled": true,
+      "name": "sdsd",
+      "users": {
+        "3cIJcSQLvFV2nq5q6zM67gn1rHT2": true,
+        "FUG5UjleweVuFcygxlsCuWl7Igi1": true,
+        "p6OBjxvmNmWaitTVt3OMDhg1RDD2": true,
+        "xhr2ZgAo0ZY01Y4mONaCAx9xi7S2": true
       }
     }
   },
   "devices": {
-    "ESP_7A3F2C91": {
-      "details": {
-        "nickname": "pool"
-      },
+    "ESP_1111": {
       "control": {
         "esp_send": true,
-        "reset": true,
-        "interval": 2
+        "interval": 2,
+        "reset": false
+      },
+      "created": 1770796556153,
+      "created_by": "ysc3UqIV6Oe4uATUrLv9AvU42gn2",
+      "details": {
+        "nickname": "1111"
       },
       "sensor_data": {
-        "ph": 7.2,
-        "tds": 450,
-        "turbidity": 1.5,
-        "timestamp": 1738046266000
+        "ph": 0,
+        "tds": 0,
+        "timestamp": 0,
+        "turbidity": 0
       },
       "users": {
-        "user_001": true
+        "xhr2ZgAo0ZY01Y4mONaCAx9xi7S2": true
       }
+    },
+    "ESP_3422": {
+      "control": {
+        "esp_send": false,
+        "interval": 2,
+        "reset": false
+      },
+      "created": 1770441337947,
+      "created_by": "ysc3UqIV6Oe4uATUrLv9AvU42gn2",
+      "details": {
+        "nickname": "ds"
+      },
+      "sensor_data": {
+        "ph": 0,
+        "tds": 0,
+        "timestamp": 0,
+        "turbidity": 0
+      },
+      "users": {
+        "3cIJcSQLvFV2nq5q6zM67gn1rHT2": true
+      }
+    }
+  },
+  "superadmin": {
+    "createdAt": 1738046266000,
+    "email": "jakejejakeje@gmail.com",
+    "lastActive": 1738046266000,
+    "name": "sadmin"
+  },
+  "users": {
+    "3cIJcSQLvFV2nq5q6zM67gn1rHT2": {
+      "createdAt": 1770787726210,
+      "devices": {
+        "ESP_3422": true
+      },
+      "email": "cd@ds.dss",
+      "enabled": true,
+      "name": "d",
+      "role": "user"
+    },
+    "FUG5UjleweVuFcygxlsCuWl7Igi1": {
+      "createdAt": 1770785666649,
+      "email": "ds@dsd.dhh",
+      "enabled": true,
+      "name": "d",
+      "role": "user"
+    },
+    "dKZ9q1UiBnRghf1Ha4HepkBKSFI3": {
+      "createdAt": 1769499967799,
+      "email": "user@user.com",
+      "enabled": true,
+      "name": "user",
+      "role": "user"
+    },
+    "p6OBjxvmNmWaitTVt3OMDhg1RDD2": {
+      "createdAt": 1770794043007,
+      "email": "fdfd@fsrfsef.efrfge",
+      "enabled": true,
+      "name": "sdfsd",
+      "role": "user"
+    },
+    "xhr2ZgAo0ZY01Y4mONaCAx9xi7S2": {
+      "createdAt": 1770784998663,
+      "devices": {
+        "ESP_1111": true
+      },
+      "email": "suser@suser.com",
+      "enabled": true,
+      "name": "suser",
+      "role": "user"
+    },
+    "ysc3UqIV6Oe4uATUrLv9AvU42gn2": {
+      "createdAt": 1770783820544,
+      "email": "s@s.com",
+      "name": "sdsd",
+      "role": "admin"
     }
   }
 }

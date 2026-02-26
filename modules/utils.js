@@ -46,10 +46,10 @@ async function toggleDevice(deviceId) {
     }
 }
 
-function editDevice(deviceId) {
-    // Implementation for editing device
-    console.log(`Edit device ${deviceId}`);
-}
+// function editDevice(deviceId) {
+//     // Implementation for editing device
+//     console.log(`Edit device ${deviceId}`);
+// }
 
 function saveDeviceChanges() {
     // Implementation for saving device changes
