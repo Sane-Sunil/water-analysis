@@ -298,10 +298,9 @@ function updateTrendsChart(chartData) {
 
 function updateStatusChart(overview) {
     if (charts.status) {
-        const warning = overview.activeDevices - overview.healthyDevices - overview.criticalDevices;
         charts.status.data.datasets[0].data = [
             overview.healthyDevices,
-            warning > 0 ? warning : 0,
+            overview.warningDevices || 0,
             overview.criticalDevices
         ];
         charts.status.update();

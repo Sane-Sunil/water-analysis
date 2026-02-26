@@ -159,6 +159,7 @@ class DataVisualizationModule {
         totalDevices: accessibleDevices.length,
         activeDevices: 0,
         healthyDevices: 0,
+        warningDevices: 0,
         criticalDevices: 0,
         deviceSummaries: []
       };
@@ -191,6 +192,8 @@ class DataVisualizationModule {
 
           if (summary.status === 'healthy' || summary.status === 'good') {
             overview.healthyDevices++;
+          } else if (summary.status === 'warning') {
+            overview.warningDevices++;
           } else if (summary.status === 'critical') {
             overview.criticalDevices++;
           }

@@ -8,6 +8,32 @@ class SuperAdminModule {
         this.permissions = permissionModule;
     }
 
+    async createUser(userData) {
+        if (!await this.permissions.canCreateUser()) {
+            return { success: false, error: 'Insufficient permissions' };
+        }
+
+        try {
+            const user = await this.auth.createUserWithoutLogin(userData.email, userData.password);
+            const userId = user.uid;
+
+            const payload = {
+                name: userData.name,
+                email: userData.email,
+                role: 'user',
+                enabled: true,
+                createdAt: firebase.database.ServerValue.TIMESTAMP,
+                devices: {}
+            };
+
+            await this.db.write(`/users/${userId}`, payload);
+
+            return { success: true, userId };
+        } catch (error) {
+            return { success: false, error: error.message };
+        }
+    }
+
     async createAdmin(adminId, name) {
         if (!await this.permissions.canCreateAdmin()) {
             return { success: false, error: 'Insufficient permissions' };
@@ -235,9 +261,6 @@ export async function loadAdminsTable() {
                     <td>${lastActive}</td>
                     <td>
                         <div class="btn-group btn-group-sm">
-                            <button class="btn btn-outline-primary" onclick="showAdminDetail('${adminId}')">
-                                <i class="fas fa-eye"></i>
-                            </button>
                             <button class="btn btn-outline-${admin.enabled ? 'warning' : 'success'}" 
                                     onclick="toggleAdmin('${adminId}', ${!admin.enabled})">
                                 <i class="fas fa-${admin.enabled ? 'ban' : 'check'}"></i>
@@ -284,22 +307,29 @@ export async function loadUsersTable() {
 
                 const devicesCount = user.devices ? Object.keys(user.devices).length : 0;
                 const createdDate = user.createdAt ? new Date(user.createdAt).toLocaleDateString() : 'Unknown';
+                const userStatusClass = user.enabled !== false ? 'success' : 'secondary';
+                const userStatusText = user.enabled !== false ? 'Active' : 'Disabled';
 
                 const row = `
                     <tr>
                         <td><code>${userId}</code></td>
                         <td>${user.name}</td>
                         <td>${user.email}</td>
+                        <td><span class="badge bg-${userStatusClass}">${userStatusText}</span></td>
                         <td>${assignedAdmin}</td>
                         <td>${devicesCount}</td>
                         <td>${createdDate}</td>
                         <td>
                             <div class="btn-group btn-group-sm">
-                                <button class="btn btn-outline-primary" onclick="viewUser('${userId}')">
-                                    <i class="fas fa-eye"></i>
-                                </button>
                                 <button class="btn btn-outline-secondary" onclick="assignUserToAdminFromTable('${userId}')">
                                     <i class="fas fa-user-cog"></i>
+                                </button>
+                                <button class="btn btn-outline-${user.enabled !== false ? 'warning' : 'success'}" 
+                                        onclick="toggleUser('${userId}', ${user.enabled === false})">
+                                    <i class="fas fa-${user.enabled === false ? 'check' : 'ban'}"></i>
+                                </button>
+                                <button class="btn btn-outline-danger" onclick="deleteUser('${userId}')">
+                                    <i class="fas fa-trash"></i>
                                 </button>
                             </div>
                         </td>
@@ -455,6 +485,57 @@ export async function deleteAdmin(adminId) {
         showNotification(`Admin ${adminName} deleted successfully`, 'success');
     } catch (error) {
         showNotification('Failed to delete admin: ' + error.message, 'error');
+    }
+}
+
+export async function toggleUser(userId, enable) {
+    if (!confirm(`Are you sure you want to ${enable ? 'enable' : 'disable'} this user?`)) {
+        return;
+    }
+
+    try {
+        await firebase.database().ref(`/users/${userId}`).update({ enabled: enable });
+        await loadUsersTable();
+        await loadSuperAdminStats();
+        showNotification(`User ${enable ? 'enabled' : 'disabled'} successfully`, 'success');
+    } catch (error) {
+        showNotification('Failed to toggle user: ' + error.message, 'error');
+    }
+}
+
+export async function deleteUser(userId) {
+    if (!confirm('Are you sure you want to delete this user? This action cannot be undone.')) {
+        return;
+    }
+
+    try {
+        const userSnapshot = await firebase.database().ref(`/users/${userId}`).once('value');
+        const userName = userSnapshot.val()?.name || 'Unknown';
+
+        const userDevicesSnap = await firebase.database().ref(`/users/${userId}/devices`).once('value');
+        if (userDevicesSnap.exists()) {
+            const deviceIds = Object.keys(userDevicesSnap.val());
+            for (const deviceId of deviceIds) {
+                await firebase.database().ref(`/devices/${deviceId}/users/${userId}`).remove();
+            }
+        }
+
+        await firebase.database().ref(`/users/${userId}`).remove();
+
+        const adminsSnapshot = await firebase.database().ref('/admins').once('value');
+        const admins = adminsSnapshot.val() || {};
+        for (const adminId in admins) {
+            if (admins[adminId].users && admins[adminId].users[userId]) {
+                await firebase.database().ref(`/admins/${adminId}/users/${userId}`).remove();
+                break;
+            }
+        }
+
+        await loadUsersTable();
+        await loadSuperAdminStats();
+        showNotification(`User ${userName} deleted successfully`, 'success');
+    } catch (error) {
+        showNotification('Failed to delete user: ' + error.message, 'error');
     }
 }
 
@@ -1343,6 +1424,15 @@ export async function assignUserToAdminFromTable(userId) {
         const adminsSnapshot = await firebase.database().ref('/admins').once('value');
         const admins = adminsSnapshot.val() || {};
 
+        // Find which admin this user currently belongs to
+        let currentAdminId = null;
+        for (const adminId in admins) {
+            if (admins[adminId].users && admins[adminId].users[userId]) {
+                currentAdminId = adminId;
+                break;
+            }
+        }
+
         // Create admin selection modal
         const modalHTML = `
             <div class="modal fade" id="assignAdminModal" tabindex="-1">
@@ -1356,16 +1446,16 @@ export async function assignUserToAdminFromTable(userId) {
                             <div class="mb-3">
                                 <label class="form-label">Select Admin</label>
                                 <select id="admin-select-for-user" class="form-select">
-                                    <option value="">Choose an admin...</option>
+                                    <option value="">-- No Admin --</option>
                                     ${Object.entries(admins).map(([adminId, admin]) =>
-            `<option value="${adminId}">${admin.name} (${admin.email})</option>`
+            `<option value="${adminId}" ${currentAdminId === adminId ? 'selected' : ''}>${admin.name} (${admin.email})</option>`
         ).join('')}
                                 </select>
                             </div>
                         </div>
                         <div class="modal-footer">
                             <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                            <button type="button" class="btn btn-primary" onclick="performUserAssignment('${userId}')">Assign</button>
+                            <button type="button" class="btn btn-primary" onclick="performUserAssignment('${userId}')">Save</button>
                         </div>
                     </div>
                 </div>
@@ -1399,19 +1489,48 @@ export async function assignUserToAdminFromTable(userId) {
 export async function performUserAssignment(userId) {
     try {
         const adminId = document.getElementById('admin-select-for-user').value;
+        const userSnapshot = await firebase.database().ref(`/users/${userId}`).once('value');
+        const userName = userSnapshot.val()?.name || 'Unknown User';
 
-        if (!adminId) {
-            showNotification('Please select an admin', 'error');
+        // Get all admins to find current assignment
+        const adminsSnapshot = await firebase.database().ref('/admins').once('value');
+        const admins = adminsSnapshot.val() || {};
+        let currentAdminId = null;
+        for (const admId in admins) {
+            if (admins[admId].users && admins[admId].users[userId]) {
+                currentAdminId = admId;
+                break;
+            }
+        }
+
+        // If no admin selected, unassign from current admin
+        if (!adminId && currentAdminId) {
+            await firebase.database().ref(`/admins/${currentAdminId}/users/${userId}`).remove();
+            bootstrap.Modal.getInstance(document.getElementById('assignAdminModal')).hide();
+            await loadUsersTable();
+            showNotification('User unassigned from admin', 'success');
             return;
         }
 
-        // Assign user to admin
-        await firebase.database().ref(`/admins/${adminId}/users/${userId}`).set(true);
+        // If same admin selected, do nothing
+        if (adminId === currentAdminId) {
+            bootstrap.Modal.getInstance(document.getElementById('assignAdminModal')).hide();
+            showNotification('User is already assigned to this admin', 'info');
+            return;
+        }
 
-        // Log activity
-        const userSnapshot = await firebase.database().ref(`/users/${userId}`).once('value');
-        const userName = userSnapshot.val()?.name || 'Unknown User';
-        await logAdminActivity(adminId, 'user_assigned', `User ${userName} assigned`, `User ${userName} (ID: ${userId}) assigned to this admin from users table.`);
+        // If no admin was previously assigned and now selecting one
+        if (!currentAdminId && adminId) {
+            await firebase.database().ref(`/admins/${adminId}/users/${userId}`).set(true);
+            await logAdminActivity(adminId, 'user_assigned', `User ${userName} assigned`, `User ${userName} (ID: ${userId}) assigned to this admin from users table.`);
+        }
+
+        // If changing from one admin to another
+        if (currentAdminId && adminId && currentAdminId !== adminId) {
+            await firebase.database().ref(`/admins/${currentAdminId}/users/${userId}`).remove();
+            await firebase.database().ref(`/admins/${adminId}/users/${userId}`).set(true);
+            await logAdminActivity(adminId, 'user_assigned', `User ${userName} reassigned`, `User ${userName} reassigned from previous admin to this admin.`);
+        }
 
         // Close modal
         bootstrap.Modal.getInstance(document.getElementById('assignAdminModal')).hide();
@@ -1427,4 +1546,82 @@ export async function performUserAssignment(userId) {
     }
 }
 
+export function showCreateUserModalSuperadmin() {
+    document.getElementById('user-create-name').value = '';
+    document.getElementById('user-create-email').value = '';
+    document.getElementById('user-create-password').value = '';
+    
+    document.querySelector('#createUserModal .btn-primary').onclick = createUserFromSuperadmin;
+    
+    const modal = new bootstrap.Modal(document.getElementById('createUserModal'));
+    modal.show();
+}
+
+export async function createUserFromSuperadmin() {
+    const name = document.getElementById('user-create-name').value.trim();
+    const email = document.getElementById('user-create-email').value.trim();
+    const password = document.getElementById('user-create-password').value;
+
+    if (!name || !email || !password) {
+        showNotification('Please fill in all fields', 'error');
+        return;
+    }
+
+    if (password.length < 6) {
+        showNotification('Password must be at least 6 characters', 'error');
+        return;
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+        showNotification('Please enter a valid email address', 'error');
+        return;
+    }
+
+    const btn = event.target;
+    const originalText = btn.innerHTML;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Creating...';
+    btn.disabled = true;
+
+    try {
+        const result = await window.superadminModule.createUser({ name, email, password });
+
+        if (result.success) {
+            showNotification('User created successfully!', 'success');
+            
+            const modal = bootstrap.Modal.getInstance(document.getElementById('createUserModal'));
+            modal.hide();
+            
+            await loadUsersTable();
+            await loadSuperAdminStats();
+        } else {
+            showNotification('Failed to create user: ' + result.error, 'error');
+        }
+    } catch (error) {
+        console.error('Error creating user:', error);
+        showNotification('Error: ' + error.message, 'error');
+    } finally {
+        btn.innerHTML = originalText;
+        btn.disabled = false;
+    }
+}
+
 window.SuperAdminModule = SuperAdminModule;
+window.showCreateUserModalSuperadmin = showCreateUserModalSuperadmin;
+window.createUserFromSuperadmin = createUserFromSuperadmin;
+window.showAdminDetail = showAdminDetail;
+window.loadAdminsTable = loadAdminsTable;
+window.loadUsersTable = loadUsersTable;
+window.createNewAdmin = createNewAdmin;
+window.toggleAdmin = toggleAdmin;
+window.deleteAdmin = deleteAdmin;
+window.viewUser = viewUser;
+window.assignUserToAdminFromTable = assignUserToAdminFromTable;
+window.performUserAssignment = performUserAssignment;
+window.editAdminInfo = editAdminInfo;
+window.saveAdminInfoEdit = saveAdminInfoEdit;
+window.toggleAdminStatus = toggleAdminStatus;
+window.revokeUserFromAdmin = revokeUserFromAdmin;
+window.refreshAdmins = refreshAdmins;
+window.toggleUser = toggleUser;
+window.deleteUser = deleteUser;

@@ -197,11 +197,6 @@ function renderAlerts(alerts) {
                 </div>
                 <div>${alert.message}</div>
             </div>
-            <div class="ms-3">
-                <button class="btn btn-sm btn-outline-${type}" onclick="viewDeviceDetails('${alert.deviceId}')">
-                    Inspect
-                </button>
-            </div>
         `;
         alertsList.appendChild(card);
     });
@@ -288,6 +283,8 @@ function showCreateUserModal() {
     document.getElementById('user-create-name').value = '';
     document.getElementById('user-create-email').value = '';
     document.getElementById('user-create-password').value = '';
+
+    document.querySelector('#createUserModal .btn-primary').onclick = performCreateUser;
 
     // Show modal
     const modal = new bootstrap.Modal(document.getElementById('createUserModal'));

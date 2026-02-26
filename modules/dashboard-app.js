@@ -86,7 +86,7 @@ export async function loadDashboardData() {
 export function updateDashboardStats(overview) {
     document.getElementById('total-devices').textContent = overview.totalDevices;
     document.getElementById('healthy-devices').textContent = overview.healthyDevices;
-    document.getElementById('warning-devices').textContent = overview.activeDevices - overview.healthyDevices - overview.criticalDevices;
+    document.getElementById('warning-devices').textContent = overview.warningDevices || 0;
     document.getElementById('critical-devices').textContent = overview.criticalDevices;
 }
 
