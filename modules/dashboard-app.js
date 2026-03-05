@@ -21,12 +21,15 @@ export async function loadUserData() {
     if (userRole === 'superadmin') {
         document.getElementById('superadmin-nav').style.display = 'block';
         document.getElementById('admin-users-nav').style.display = 'none';
+        document.getElementById('devices-nav').style.display = 'block';
     } else if (userRole === 'admin') {
         document.getElementById('superadmin-nav').style.display = 'none';
         document.getElementById('admin-users-nav').style.display = 'block';
+        document.getElementById('devices-nav').style.display = 'block';
     } else {
         document.getElementById('superadmin-nav').style.display = 'none';
         document.getElementById('admin-users-nav').style.display = 'none';
+        document.getElementById('devices-nav').style.display = 'none';
     }
 
     // Load dashboard data
@@ -128,12 +131,6 @@ export function createDeviceCard(device) {
                 <div class="device-footer">
                     <span>Last: ${lastUpdate}</span>
                     <div class="device-actions">
-                        <button class="btn-action" onclick="viewDeviceDetails('${device.deviceId}')">
-                            <i class="fas fa-eye"></i>
-                        </button>
-                        <button class="btn-action" onclick="toggleDevice('${device.deviceId}')">
-                            <i class="fas fa-power-off"></i>
-                        </button>
                     </div>
                 </div>
             </div>

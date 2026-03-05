@@ -69,6 +69,12 @@ async function loadViewData(viewName) {
 
 async function loadDevicesTable() {
     try {
+        const role = await window.getUserRole();
+        const addDeviceBtn = document.querySelector('#devices-view .btn-primary');
+        if (addDeviceBtn) {
+            addDeviceBtn.style.display = (role === 'superadmin' || role === 'admin') ? '' : 'none';
+        }
+        
         const overviewResult = await dataVizModule.getAllDevicesOverview();
         if (overviewResult.success) {
             const tbody = document.getElementById('devices-table');

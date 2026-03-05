@@ -90,7 +90,7 @@ import {
 
 // Firebase configuration - Replace with your actual config
 const firebaseConfig = {
-    apiKey: "AIzaSyBBnHFKiE5RmSO78LP4PyvW2aDOtEyOHtg",
+  apiKey: "AIzaSyBBnHFKiE5RmSO78LP4PyvW2aDOtEyOHtg",
   authDomain: "water-quality-analysis-6a05e.firebaseapp.com",
   projectId: "water-quality-analysis-6a05e",
   storageBucket: "water-quality-analysis-6a05e.firebasestorage.app",
