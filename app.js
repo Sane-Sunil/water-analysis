@@ -90,14 +90,12 @@ import {
 
 // Firebase configuration - Replace with your actual config
 const firebaseConfig = {
-    apiKey: "AIzaSyCpMdyCXZ4SPGCzQEnGrHPLU92mjsYB3UM",
-    authDomain: "water-analysis-6e4af.firebaseapp.com",
-    databaseURL: "https://water-analysis-6e4af-default-rtdb.asia-southeast1.firebasedatabase.app",
-    projectId: "water-analysis-6e4af",
-    storageBucket: "water-analysis-6e4af.firebasestorage.app",
-    messagingSenderId: "208459059031",
-    appId: "1:208459059031:web:2c6dd9f6219f0f4c9ef812",
-    measurementId: "G-M35QSFEHNQ"
+    apiKey: "AIzaSyBBnHFKiE5RmSO78LP4PyvW2aDOtEyOHtg",
+  authDomain: "water-quality-analysis-6a05e.firebaseapp.com",
+  projectId: "water-quality-analysis-6a05e",
+  storageBucket: "water-quality-analysis-6a05e.firebasestorage.app",
+  messagingSenderId: "832971642453",
+  appId: "1:832971642453:web:e2b87019dfc9c3e42ea6dc"
 };
 
 // Export firebaseConfig to window for access from other modules

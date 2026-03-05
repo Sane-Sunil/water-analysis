@@ -248,12 +248,6 @@ async function loadAdminUsersView() {
                         <td>${deviceCount}</td>
                         <td>
                             <div class="btn-group btn-group-sm">
-                                <button class="btn btn-outline-primary" onclick="viewUserProfile('${userId}')" title="View Profile">
-                                    <i class="fas fa-user"></i>
-                                </button>
-                                <button class="btn btn-outline-info" onclick="editUser('${userId}')" title="Edit Name">
-                                    <i class="fas fa-edit"></i>
-                                </button>
                                 <button class="btn btn-outline-warning" onclick="toggleUserStatus('${userId}', ${isEnabled})" title="${toggleAction}">
                                     <i class="fas ${toggleIcon}"></i>
                                 </button>
