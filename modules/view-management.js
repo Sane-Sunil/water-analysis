@@ -105,9 +105,6 @@ function createDeviceTableRow(device) {
             <td>${device.currentData?.turbidity || '--'}</td>
             <td>
                 <div class="btn-group btn-group-sm">
-                    <button class="btn btn-outline-primary" onclick="viewDeviceDetails('${device.deviceId}')">
-                        <i class="fas fa-eye"></i>
-                    </button>
                     <button class="btn btn-outline-secondary" onclick="showEditDeviceModal('${device.deviceId}')">
                         <i class="fas fa-edit"></i>
                     </button>
