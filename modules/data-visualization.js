@@ -30,6 +30,38 @@ class DataVisualizationModule {
     }
   }
 
+  // Default thresholds for water quality
+  static DEFAULT_THRESHOLDS = {
+    phMin: 6.5,
+    phMax: 8.5,
+    tdsMax: 1000,
+    turbidityMax: 5.0,
+    emailNotifications: true,
+    smsNotifications: false,
+    alertThresholds: true
+  };
+
+  async getUserSettings() {
+    try {
+      const currentUser = this.auth.getCurrentUser();
+      if (!currentUser) {
+        return DataVisualizationModule.DEFAULT_THRESHOLDS;
+      }
+
+      const uid = currentUser.uid;
+      const snapshot = await this.db.read(`/settings/${uid}`);
+      
+      if (snapshot.exists()) {
+        return { ...DataVisualizationModule.DEFAULT_THRESHOLDS, ...snapshot.val() };
+      }
+      
+      return DataVisualizationModule.DEFAULT_THRESHOLDS;
+    } catch (error) {
+      console.error('Failed to fetch user settings:', error);
+      return DataVisualizationModule.DEFAULT_THRESHOLDS;
+    }
+  }
+
   async getDeviceChartData(deviceId, timeRange = '24h') {
     const canView = await this.permissions.canViewDeviceData(deviceId);
     if (!canView) {
@@ -91,8 +123,12 @@ class DataVisualizationModule {
     }
 
     try {
-      const historicalData = await this.getHistoricalData(deviceId, timeRange);
-      const trendData = this.calculateTrend(historicalData, metric, timeRange);
+      const [historicalData, settings] = await Promise.all([
+        this.getHistoricalData(deviceId, timeRange),
+        this.getUserSettings()
+      ]);
+      
+      const trendData = this.calculateTrend(historicalData, metric, timeRange, settings);
 
       return {
         success: true,
@@ -116,10 +152,11 @@ class DataVisualizationModule {
     }
 
     try {
-      const [latestData, controlData, deviceMetadata] = await Promise.all([
+      const [latestData, controlData, deviceMetadata, settings] = await Promise.all([
         this.getLatestSensorData(deviceId),
         this.getControlData(deviceId),
-        this.getDeviceMetadata(deviceId)
+        this.getDeviceMetadata(deviceId),
+        this.getUserSettings()
       ]);
 
       const recentTrends = await this.getRecentTrends(deviceId, '1h');
@@ -134,9 +171,9 @@ class DataVisualizationModule {
           tds: latestData.tds || 0,
           turbidity: latestData.turbidity || 0
         } : {},
-        status: latestData ? this.getOverallStatus(latestData) : 'unknown',
-        alerts: latestData ? this.generateAlerts(latestData) : [],
-        charts: latestData ? this.generateDashboardCharts(latestData, recentTrends) : {}
+        status: latestData ? this.getOverallStatus(latestData, settings) : 'unknown',
+        alerts: latestData ? this.generateAlerts(latestData, settings) : [],
+        charts: latestData ? this.generateDashboardCharts(latestData, recentTrends, settings) : {}
       };
 
       return { success: true, dashboard };
@@ -154,7 +191,11 @@ class DataVisualizationModule {
     }
 
     try {
-      const accessibleDevices = await this.permissions.getAccessibleDevices();
+      const [accessibleDevices, settings] = await Promise.all([
+        this.permissions.getAccessibleDevices(),
+        this.getUserSettings()
+      ]);
+      
       const overview = {
         totalDevices: accessibleDevices.length,
         activeDevices: 0,
@@ -179,7 +220,7 @@ class DataVisualizationModule {
             deviceId,
             name: deviceMetadata?.details?.nickname || deviceMetadata?.nickname || deviceId,
             isActive: controlData?.esp_send === true,
-            status: latestData ? this.getOverallStatus(latestData) : 'unknown',
+            status: latestData ? this.getOverallStatus(latestData, settings) : 'unknown',
             lastUpdate: latestData?.timestamp || 0,
             currentData: latestData ? {
               ph: latestData.ph || 0,
@@ -212,62 +253,6 @@ class DataVisualizationModule {
     } catch (error) {
       return { success: false, error: error.message };
     }
-  }
-
-  // Thresholds for water quality
-  static THRESHOLDS = {
-    ph: { min: 6.5, max: 8.5 },
-    tds: { max: 500 },
-    turbidity: { max: 5 }
-  };
-
-  async getDeviceDashboard(deviceId) {
-    try {
-      const latestData = await this.getLatestSensorData(deviceId);
-      const controlData = await this.getControlData(deviceId);
-      const metadata = await this.getDeviceMetadata(deviceId);
-
-      const alerts = this.getDeviceAlerts(latestData);
-
-      return {
-        success: true,
-        dashboard: {
-          deviceId,
-          metadata,
-          latestData,
-          control: controlData,
-          alerts,
-          status: latestData ? this.getOverallStatus(latestData) : 'unknown'
-        }
-      };
-    } catch (error) {
-      console.error(`Error getting dashboard for ${deviceId}:`, error);
-      return { success: false, error: error.message };
-    }
-  }
-
-  getDeviceAlerts(latestData) {
-    if (!latestData) return [];
-    const alerts = [];
-
-    // pH Alert
-    if (latestData.ph < DataVisualizationModule.THRESHOLDS.ph.min) {
-      alerts.push({ type: 'danger', message: `Low pH level: ${latestData.ph.toFixed(1)}` });
-    } else if (latestData.ph > DataVisualizationModule.THRESHOLDS.ph.max) {
-      alerts.push({ type: 'danger', message: `High pH level: ${latestData.ph.toFixed(1)}` });
-    }
-
-    // TDS Alert
-    if (latestData.tds > DataVisualizationModule.THRESHOLDS.tds.max) {
-      alerts.push({ type: 'warning', message: `High TDS: ${latestData.tds} ppm` });
-    }
-
-    // Turbidity Alert
-    if (latestData.turbidity > DataVisualizationModule.THRESHOLDS.turbidity.max) {
-      alerts.push({ type: 'warning', message: `High Turbidity: ${latestData.turbidity} NTU` });
-    }
-
-    return alerts;
   }
 
   async getLatestSensorData(deviceId) {
@@ -479,7 +464,7 @@ class DataVisualizationModule {
     return comparison;
   }
 
-  calculateTrend(data, metric, timeRange) {
+  calculateTrend(data, metric, timeRange, settings = null) {
     if (data.length === 0) {
       return {
         metric,
@@ -499,9 +484,9 @@ class DataVisualizationModule {
       metric,
       currentValue: latest,
       trend,
-      status: this.getMetricStatus(latest, metric),
+      status: this.getMetricStatus(latest, metric, settings),
       timestamp: data[0].timestamp || Date.now(),
-      recommendations: this.getMetricRecommendations(latest, metric),
+      recommendations: this.getMetricRecommendations(latest, metric, settings),
       dataPoints: data.length
     };
   }
@@ -521,11 +506,21 @@ class DataVisualizationModule {
     return change > 0 ? 'increasing' : 'decreasing';
   }
 
-  getMetricStatus(value, metric) {
+  getMetricStatus(value, metric, settings = null) {
+    // Use provided settings or default thresholds
     const thresholds = {
-      ph: { optimal: [6.5, 8.5], good: [6.0, 9.0] },
-      tds: { optimal: [0, 500], good: [0, 1000] },
-      turbidity: { optimal: [0, 1.0], good: [0, 5.0] }
+      ph: { 
+        optimal: [settings?.phMin ?? 6.5, settings?.phMax ?? 8.5], 
+        good: [6.0, 9.0] 
+      },
+      tds: { 
+        optimal: [0, settings?.tdsMax ?? 1000], 
+        good: [0, 1500] 
+      },
+      turbidity: { 
+        optimal: [0, (settings?.turbidityMax ?? 5.0) / 5], 
+        good: [0, settings?.turbidityMax ?? 5.0] 
+      }
     };
 
     const threshold = thresholds[metric];
@@ -535,38 +530,42 @@ class DataVisualizationModule {
       return 'optimal';
     } else if (value >= threshold.good[0] && value <= threshold.good[1]) {
       return 'acceptable';
-    } else if (metric === 'ph' && value < 6.0) {
+    } else if (metric === 'ph' && value < (settings?.phMin ?? 6.5) - 0.5) {
       return 'too_acidic';
-    } else if (metric === 'ph' && value > 9.0) {
+    } else if (metric === 'ph' && value > (settings?.phMax ?? 8.5) + 0.5) {
       return 'too_basic';
     } else {
       return 'poor';
     }
   }
 
-  getMetricRecommendations(value, metric) {
+  getMetricRecommendations(value, metric, settings = null) {
     const recommendations = [];
 
     if (metric === 'ph') {
-      if (value < 6.5) recommendations.push('Consider adding alkalinity agents');
-      if (value > 8.5) recommendations.push('Consider adding pH reducers');
+      const phMin = settings?.phMin ?? 6.5;
+      const phMax = settings?.phMax ?? 8.5;
+      if (value < phMin) recommendations.push('Consider adding alkalinity agents');
+      if (value > phMax) recommendations.push('Consider adding pH reducers');
     } else if (metric === 'tds') {
-      if (value > 1000) recommendations.push('Consider water filtration');
+      const tdsMax = settings?.tdsMax ?? 1000;
+      if (value > tdsMax) recommendations.push('Consider water filtration');
     } else if (metric === 'turbidity') {
-      if (value > 5.0) recommendations.push('Check filtration system');
+      const turbidityMax = settings?.turbidityMax ?? 5.0;
+      if (value > turbidityMax) recommendations.push('Check filtration system');
     }
 
     return recommendations;
   }
 
-  getOverallStatus(data) {
+  getOverallStatus(data, settings = null) {
     const ph = data.ph || 0;
     const tds = data.tds || 0;
     const turbidity = data.turbidity || 0;
 
-    const phStatus = this.getMetricStatus(ph, 'ph');
-    const tdsStatus = this.getMetricStatus(tds, 'tds');
-    const turbidityStatus = this.getMetricStatus(turbidity, 'turbidity');
+    const phStatus = this.getMetricStatus(ph, 'ph', settings);
+    const tdsStatus = this.getMetricStatus(tds, 'tds', settings);
+    const turbidityStatus = this.getMetricStatus(turbidity, 'turbidity', settings);
 
     if (phStatus === 'too_acidic' || phStatus === 'too_basic' ||
       tdsStatus === 'poor' || turbidityStatus === 'poor') {
@@ -578,13 +577,19 @@ class DataVisualizationModule {
     }
   }
 
-  generateAlerts(data) {
+  generateAlerts(data, settings = null) {
     const alerts = [];
     const ph = data.ph || 0;
     const tds = data.tds || 0;
     const turbidity = data.turbidity || 0;
 
-    if (ph < 6.0 || ph > 9.0) {
+    const phMin = settings?.phMin ?? 6.5;
+    const phMax = settings?.phMax ?? 8.5;
+    const tdsMax = settings?.tdsMax ?? 1000;
+    const turbidityMax = settings?.turbidityMax ?? 5.0;
+
+    // pH Alert - use user settings with a wider range for alerts
+    if (ph < phMin - 0.5 || ph > phMax + 0.5) {
       alerts.push({
         type: 'ph',
         severity: 'high',
@@ -593,7 +598,8 @@ class DataVisualizationModule {
       });
     }
 
-    if (tds > 1500) {
+    // TDS Alert
+    if (tds > tdsMax) {
       alerts.push({
         type: 'tds',
         severity: 'medium',
@@ -602,7 +608,8 @@ class DataVisualizationModule {
       });
     }
 
-    if (turbidity > 10.0) {
+    // Turbidity Alert
+    if (turbidity > turbidityMax) {
       alerts.push({
         type: 'turbidity',
         severity: 'high',
@@ -614,7 +621,7 @@ class DataVisualizationModule {
     return alerts;
   }
 
-  generateDashboardCharts(latestData, recentTrends) {
+  generateDashboardCharts(latestData, recentTrends, settings = null) {
     return {
       currentValues: {
         ph: latestData.ph || 0,
@@ -622,9 +629,9 @@ class DataVisualizationModule {
         turbidity: latestData.turbidity || 0
       },
       statusIndicators: {
-        ph: this.getMetricStatus(latestData.ph || 0, 'ph'),
-        tds: this.getMetricStatus(latestData.tds || 0, 'tds'),
-        turbidity: this.getMetricStatus(latestData.turbidity || 0, 'turbidity')
+        ph: this.getMetricStatus(latestData.ph || 0, 'ph', settings),
+        tds: this.getMetricStatus(latestData.tds || 0, 'tds', settings),
+        turbidity: this.getMetricStatus(latestData.turbidity || 0, 'turbidity', settings)
       },
       trends: recentTrends.length > 0 ? {
         ph: this.calculateTrendDirection(recentTrends.map(d => d.ph || 0)),
@@ -632,9 +639,9 @@ class DataVisualizationModule {
         turbidity: this.calculateTrendDirection(recentTrends.map(d => d.turbidity || 0))
       } : null,
       thresholds: {
-        ph: { min: 6.5, max: 8.5 },
-        tds: { max: 1000 },
-        turbidity: { max: 5.0 }
+        ph: { min: settings?.phMin ?? 6.5, max: settings?.phMax ?? 8.5 },
+        tds: { max: settings?.tdsMax ?? 1000 },
+        turbidity: { max: settings?.turbidityMax ?? 5.0 }
       }
     };
   }

@@ -68,7 +68,8 @@
         const deviceId = document.getElementById('assign-device-id').value.trim();
         if (!deviceId) return;
 
-        if (!currentManagingUserId) {
+        const userId = currentManagingUserId;
+        if (!userId) {
             showNotification('No user selected', 'error');
             return;
         }
@@ -79,11 +80,11 @@
         btn.disabled = true;
 
         try {
-            const result = await deviceModule.grantDeviceVisibility(currentManagingUserId, deviceId);
+            const result = await deviceModule.grantDeviceVisibility(userId, deviceId);
             if (result.success) {
                 showNotification('Device assigned successfully', 'success');
                 document.getElementById('assign-device-id').value = '';
-                loadUserDevicesList(currentManagingUserId);
+                loadUserDevicesList(userId);
                 // Refresh main list to update count
                 loadAdminUsersView();
                 // Also refresh Dashboard devices if this admin now sees it

@@ -106,6 +106,7 @@ export function logout() {
             // Reset UI state
             document.getElementById('superadmin-nav').style.display = 'none';
             document.getElementById('admin-users-nav').style.display = 'none';
+            document.getElementById('settings-nav').style.display = 'none';
             document.getElementById('user-name').textContent = 'User Name';
             document.getElementById('user-role').textContent = 'User';
             // currentUser will be updated via onAuthStateChanged in app.js

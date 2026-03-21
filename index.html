@@ -109,7 +109,7 @@
                         <i class="fas fa-users-cog"></i> Manage Users
                     </a>
                 </li>
-                <li>
+                <li id="settings-nav" style="display: none;">
                     <a href="#" onclick="showView('settings')" class="nav-link">
                         <i class="fas fa-cog"></i> Settings
                     </a>
@@ -318,14 +318,14 @@
                     </div>
                 </div>
 
-                <div class="row mt-4">
+                <!-- <div class="row mt-4">
                     <div class="col-md-12">
                         <div class="chart-card">
                             <h5>Turbidity Levels</h5>
                             <canvas id="turbidity-chart"></canvas>
                         </div>
                     </div>
-                </div>
+                </div> -->
             </div>
 
             <!-- Alerts View -->
@@ -546,11 +546,6 @@
                                 <label class="form-label">TDS Max (ppm)</label>
                                 <input type="number" id="setting-tds-max" class="form-control" value="1000" step="10">
                             </div>
-                            <div class="mb-3">
-                                <label class="form-label">Turbidity Max (NTU)</label>
-                                <input type="number" id="setting-turbidity-max" class="form-control" value="5.0"
-                                    step="0.1">
-                            </div>
                         </div>
                     </div>
                 </div>
@@ -678,7 +673,7 @@
                     </div>
 
                     <!-- Assigned Devices List -->
-                    <!-- <h6>Assigned Devices</h6>
+                    <h6>Assigned Devices</h6>
                     <div class="table-responsive">
                         <table class="table table-bordered">
                             <thead>
@@ -691,13 +686,13 @@
                             </thead>
                             <tbody id="user-devices-list">
                                 
-                            </tbody> -->
+                            </tbody>
                         </table>
                     </div>
                 </div>
-                <!-- <div class="modal-footer">
+                <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-                </div> -->
+                </div>
 
 
             </div>
@@ -1078,36 +1073,47 @@
     </div>
 
 
-    <!-- User Devices Modal -->
-    <div class="modal fade" id="userDevicesModal" tabindex="-1">
-        <div class="modal-dialog">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title">Manage User Devices: <span id="man-user-name">---</span></h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    <input type="hidden" id="man-user-id">
-                    <div class="mb-3">
-                        <label class="form-label">Assign/Unassign Devices</label>
-                        <div id="user-devices-checkbox-list" class="list-group list-group-flush border rounded"
-                            style="max-height: 300px; overflow-y: auto;">
-                            <!-- Checkboxes will be inserted here -->
-                            <div class="p-3 text-center text-muted">Loading devices...</div>
-                        </div>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-                    <button type="button" class="btn btn-primary" onclick="saveUserDeviceAssignments()">Save
-                        Assignments</button>
-                </div>
-            </div>
-        </div>
-    </div>
+     <!-- Assign Device to User Modal -->
+     <div class="modal fade" id="assignDeviceToUserModal" tabindex="-1">
+         <div class="modal-dialog">
+             <div class="modal-content">
+                 <div class="modal-header">
+                     <h5 class="modal-title">
+                         <i class="fas fa-user-cog"></i> Assign Device to User
+                     </h5>
+                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                 </div>
+                 <div class="modal-body">
+                     <div class="mb-3">
+                         <div>
+                             <strong>User:</strong> <span id="assign-device-user-name"></span>
+                         </div>
+                         <div>
+                             <strong>Email:</strong> <span id="assign-device-user-email"></span>
+                         </div>
+                         <div>
+                             <strong>User ID:</strong> <span id="assign-device-user-id"></span>
+                         </div>
+                     </div>
+                     <hr>
+                     <div class="mb-3">
+                         <label class="form-label">Available Devices</label>
+                         <div id="available-devices-for-assignment">
+                             <!-- Device checkboxes will be inserted here -->
+                         </div>
+                     </div>
+                 </div>
+                  <div class="modal-footer">
+                      <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                      <button type="button" class="btn btn-primary" onclick="assignDeviceToUser()">Save Changes</button>
+                  </div>
+             </div>
+         </div>
+     </div>
 
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <!-- Load Firebase modules first -->
     <script src="modules/firebase-core.js?v=8"></script>
     <script src="modules/auth.js?v=8"></script>

@@ -22,14 +22,17 @@ export async function loadUserData() {
         document.getElementById('superadmin-nav').style.display = 'block';
         document.getElementById('admin-users-nav').style.display = 'none';
         document.getElementById('devices-nav').style.display = 'block';
+        document.getElementById('settings-nav').style.display = 'block';
     } else if (userRole === 'admin') {
         document.getElementById('superadmin-nav').style.display = 'none';
         document.getElementById('admin-users-nav').style.display = 'block';
         document.getElementById('devices-nav').style.display = 'block';
+        document.getElementById('settings-nav').style.display = 'block';
     } else {
         document.getElementById('superadmin-nav').style.display = 'none';
         document.getElementById('admin-users-nav').style.display = 'none';
         document.getElementById('devices-nav').style.display = 'none';
+        document.getElementById('settings-nav').style.display = 'none';
     }
 
     // Load dashboard data

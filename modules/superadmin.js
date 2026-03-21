@@ -132,6 +132,44 @@ class SuperAdminModule {
             : { success: false, error: 'Admin not found' };
     }
 
+    async assignDeviceToUser(userId, deviceId) {
+        // SuperAdmin can assign devices to any user
+        if (!await this.permissions.canAccessAdmin()) {
+            return { success: false, error: 'Insufficient permissions' };
+        }
+
+        // Verify user exists
+        const userSnap = await this.db.read(`/users/${userId}`);
+        if (!userSnap.exists()) {
+            return { success: false, error: 'User not found' };
+        }
+
+        // Verify device exists
+        const deviceSnap = await this.db.read(`/devices/${deviceId}`);
+        if (!deviceSnap.exists()) {
+            return { success: false, error: 'Device not found' };
+        }
+
+        try {
+            await this.db.write(`/users/${userId}/devices/${deviceId}`, true);
+            await this.db.write(`/devices/${deviceId}/users/${userId}`, true);
+            
+            // Log activity
+            const userData = userSnap.val();
+            const deviceData = deviceSnap.val();
+            await this.logAdminActivity(
+                'system', 
+                'device_assigned', 
+                `Device assigned to user`, 
+                `Device ${deviceData.details?.nickname || deviceId} assigned to user ${userData.name}`
+            );
+            
+            return { success: true };
+        } catch (error) {
+            return { success: false, error: error.message };
+        }
+    }
+
     async getAdminUsers(adminId) {
         if (!await this.permissions.canAccessAdmin(adminId)) {
             return { success: false, error: 'Insufficient permissions' };
@@ -321,6 +359,9 @@ export async function loadUsersTable() {
                         <td>${createdDate}</td>
                         <td>
                             <div class="btn-group btn-group-sm">
+                                <button class="btn btn-outline-success" onclick="showUserDevicesModal('${userId}', '${user.name}')" title="Manage Devices">
+                                    <i class="fas fa-microchip"></i>
+                                </button>
                                 <button class="btn btn-outline-secondary" onclick="assignUserToAdminFromTable('${userId}')">
                                     <i class="fas fa-user-cog"></i>
                                 </button>
@@ -805,6 +846,12 @@ export async function loadAdminUsers(adminId) {
                         <td><span class="badge bg-${statusClass}">${statusText}</span></td>
                         <td>
                             <div class="btn-group btn-group-sm">
+                                <button class="btn btn-outline-primary" onclick="showAssignDeviceToUserModal('${userId}')">
+                                    <i class="fas fa-microchip"></i> Manage Devices
+                                </button>
+                                <button class="btn btn-outline-success" onclick="showAddDeviceModal('${userId}')">
+                                    <i class="fas fa-microchip"></i> New Device
+                                </button>
                                 <button class="btn btn-outline-danger" onclick="revokeUserFromAdmin('${userId}')">
                                     <i class="fas fa-user-minus"></i> Revoke
                                 </button>
@@ -1021,6 +1068,139 @@ export async function showAssignUserModal() {
     } catch (error) {
         console.error('Failed to load assign user modal:', error);
         showNotification('Failed to load users', 'error');
+    }
+}
+
+export async function showAssignDeviceToUserModal(userId) {
+    try {
+        if (!userId) {
+            showNotification('No user selected', 'error');
+            return;
+        }
+
+        // Get user details
+        const userSnapshot = await firebase.database().ref(`/users/${userId}`).once('value');
+        const user = userSnapshot.val();
+        
+        if (!user) {
+            showNotification('User not found', 'error');
+            return;
+        }
+
+        // Update modal title and user info
+        const modalTitle = document.querySelector('#assignDeviceToUserModal .modal-title');
+        if (modalTitle) {
+            modalTitle.innerHTML = `<i class="fas fa-user-cog"></i> Manage Devices for ${user.name}`;
+        }
+        document.getElementById('assign-device-user-name').textContent = user.name;
+        document.getElementById('assign-device-user-email').textContent = user.email;
+        document.getElementById('assign-device-user-id').textContent = userId;
+
+        // Get all devices in the system
+        const allDevicesSnapshot = await firebase.database().ref('/devices').once('value');
+        const allDevices = allDevicesSnapshot.val() || {};
+        
+        // Get devices currently assigned to this user
+        const userDevicesSnapshot = await firebase.database().ref(`/users/${userId}/devices`).once('value');
+        const userDevices = userDevicesSnapshot.exists() ? Object.keys(userDevicesSnapshot.val()) : [];
+
+        // Populate devices checkboxes
+        const devicesContainer = document.getElementById('available-devices-for-assignment');
+        devicesContainer.innerHTML = '';
+
+        if (Object.keys(allDevices).length === 0) {
+            devicesContainer.innerHTML = '<p class="text-muted">No devices found in system</p>';
+        } else {
+            for (const deviceId in allDevices) {
+                const device = allDevices[deviceId];
+                const isAssigned = userDevices.includes(deviceId);
+                const checkboxDiv = document.createElement('div');
+                checkboxDiv.className = 'form-check';
+                checkboxDiv.innerHTML = `
+                    <input class="form-check-input device-checkbox" type="checkbox" value="${deviceId}" id="device-checkbox-${deviceId}" ${isAssigned ? 'checked' : ''}>
+                    <label class="form-check-label" for="device-checkbox-${deviceId}">
+                        ${device.details?.nickname || deviceId} (${device.enabled !== false ? 'Active' : 'Inactive'})
+                    </label>
+                `;
+                devicesContainer.appendChild(checkboxDiv);
+            }
+        }
+
+        // Store userId for assignment function
+        window.deviceAssignmentUserId = userId;
+
+        // Show modal
+        const modal = new bootstrap.Modal(document.getElementById('assignDeviceToUserModal'));
+        modal.show();
+
+    } catch (error) {
+        console.error('Failed to load assign device modal:', error);
+        showNotification('Failed to load devices', 'error');
+    }
+}
+
+export async function assignDeviceToUser() {
+    try {
+        const userId = window.deviceAssignmentUserId;
+        if (!userId) {
+            showNotification('No user selected for device assignment', 'error');
+            return;
+        }
+
+        // Get selected devices (checked checkboxes)
+        const selectedDevices = [];
+        document.querySelectorAll('#available-devices-for-assignment input.device-checkbox:checked').forEach(checkbox => {
+            selectedDevices.push(checkbox.value);
+        });
+
+        // Get currently assigned devices for this user
+        const userDevicesSnapshot = await firebase.database().ref(`/users/${userId}/devices`).once('value');
+        const currentAssignedDevices = userDevicesSnapshot.exists() ? Object.keys(userDevicesSnapshot.val()) : [];
+
+        // Compare to find devices to add and remove
+        const devicesToAdd = selectedDevices.filter(deviceId => !currentAssignedDevices.includes(deviceId));
+        const devicesToRemove = currentAssignedDevices.filter(deviceId => !selectedDevices.includes(deviceId));
+
+        if (devicesToAdd.length === 0 && devicesToRemove.length === 0) {
+            showNotification('No changes to device assignments', 'info');
+            return;
+        }
+
+        // Get user name for logging
+        const userSnapshot = await firebase.database().ref(`/users/${userId}`).once('value');
+        const userName = userSnapshot.val()?.name || 'Unknown User';
+
+        // Assign new devices
+        for (const deviceId of devicesToAdd) {
+            await firebase.database().ref(`/devices/${deviceId}/users/${userId}`).set(true);
+            await firebase.database().ref(`/users/${userId}/devices/${deviceId}`).set(true);
+            
+            const deviceSnapshot = await firebase.database().ref(`/devices/${deviceId}`).once('value');
+            const deviceName = deviceSnapshot.val()?.details?.nickname || deviceId;
+            await logAdminActivity(userId, 'device_assigned', `Device ${deviceName} assigned to user`, `Device ${deviceName} assigned to user ${userName}`);
+        }
+
+        // Unassign removed devices
+        for (const deviceId of devicesToRemove) {
+            await firebase.database().ref(`/devices/${deviceId}/users/${userId}`).remove();
+            await firebase.database().ref(`/users/${userId}/devices/${deviceId}`).remove();
+            
+            const deviceSnapshot = await firebase.database().ref(`/devices/${deviceId}`).once('value');
+            const deviceName = deviceSnapshot.val()?.details?.nickname || deviceId;
+            await logAdminActivity(userId, 'device_unassigned', `Device ${deviceName} unassigned from user`, `Device ${deviceName} unassigned from user ${userName}`);
+        }
+
+        // Close modal and refresh
+        bootstrap.Modal.getInstance(document.getElementById('assignDeviceToUserModal')).hide();
+        await loadAdminUsers(window.currentAdminId);
+        await loadAdminStats(window.currentAdminId);
+
+        const totalChanges = devicesToAdd.length + devicesToRemove.length;
+        showNotification(`${totalChanges} device assignment(s) updated successfully`, 'success');
+
+    } catch (error) {
+        console.error('Failed to update device assignments:', error);
+        showNotification('Failed to update device assignments: ' + error.message, 'error');
     }
 }
 
@@ -1625,3 +1805,5 @@ window.revokeUserFromAdmin = revokeUserFromAdmin;
 window.refreshAdmins = refreshAdmins;
 window.toggleUser = toggleUser;
 window.deleteUser = deleteUser;
+window.showAssignDeviceToUserModal = showAssignDeviceToUserModal;
+window.assignDeviceToUser = assignDeviceToUser;
